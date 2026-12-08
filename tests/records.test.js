@@ -1,3 +1,5 @@
+const { describe, it, beforeEach, after } = require("node:test");
+const assert = require("node:assert/strict");
 const request = require("supertest");
 const bcrypt  = require("bcryptjs");
 
@@ -36,9 +38,9 @@ describe("GET /api/records", () => {
       .get("/api/records")
       .set("Authorization", `Bearer ${adminToken}`);
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data).toBeInstanceOf(Array);
-    expect(res.body.pagination).toBeDefined();
+    assert.strictEqual(res.statusCode, 200);
+    assert.ok(res.body.data instanceof Array);
+    assert.notStrictEqual(res.body.pagination, undefined);
   });
 
   it("viewer can list records", async () => {
@@ -46,12 +48,12 @@ describe("GET /api/records", () => {
       .get("/api/records")
       .set("Authorization", `Bearer ${viewerToken}`);
 
-    expect(res.statusCode).toBe(200);
+    assert.strictEqual(res.statusCode, 200);
   });
 
   it("returns 401 without token", async () => {
     const res = await request(app).get("/api/records");
-    expect(res.statusCode).toBe(401);
+    assert.strictEqual(res.statusCode, 401);
   });
 
   it("supports filtering by type", async () => {
@@ -63,8 +65,8 @@ describe("GET /api/records", () => {
       .get("/api/records?type=income")
       .set("Authorization", `Bearer ${adminToken}`);
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.every((r) => r.type === "income")).toBe(true);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.data.every((r) => r.type === "income"), true);
   });
 
   it("supports search by category", async () => {
@@ -75,8 +77,8 @@ describe("GET /api/records", () => {
       .get("/api/records?search=UniqueCategory")
       .set("Authorization", `Bearer ${adminToken}`);
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.length).toBeGreaterThan(0);
+    assert.strictEqual(res.statusCode, 200);
+    assert.ok(res.body.data.length > 0);
   });
 });
 
@@ -95,8 +97,8 @@ describe("POST /api/records", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .send(validRecord);
 
-    expect(res.statusCode).toBe(201);
-    expect(res.body.data.amount).toBe(5000);
+    assert.strictEqual(res.statusCode, 201);
+    assert.strictEqual(res.body.data.amount, 5000);
   });
 
   it("viewer cannot create a record (403)", async () => {
@@ -105,7 +107,7 @@ describe("POST /api/records", () => {
       .set("Authorization", `Bearer ${viewerToken}`)
       .send(validRecord);
 
-    expect(res.statusCode).toBe(403);
+    assert.strictEqual(res.statusCode, 403);
   });
 
   it("analyst cannot create a record (403)", async () => {
@@ -114,7 +116,7 @@ describe("POST /api/records", () => {
       .set("Authorization", `Bearer ${analystToken}`)
       .send(validRecord);
 
-    expect(res.statusCode).toBe(403);
+    assert.strictEqual(res.statusCode, 403);
   });
 
   it("returns 422 for negative amount", async () => {
@@ -123,7 +125,7 @@ describe("POST /api/records", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ ...validRecord, amount: -100 });
 
-    expect(res.statusCode).toBe(422);
+    assert.strictEqual(res.statusCode, 422);
   });
 
   it("returns 422 for invalid date format", async () => {
@@ -132,7 +134,7 @@ describe("POST /api/records", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ ...validRecord, date: "01-03-2024" });
 
-    expect(res.statusCode).toBe(422);
+    assert.strictEqual(res.statusCode, 422);
   });
 });
 
@@ -146,8 +148,8 @@ describe("PUT /api/records/:id", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ amount: 9999, notes: "Updated note" });
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.amount).toBe(9999);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.data.amount, 9999);
   });
 
   it("returns 404 for non-existent record", async () => {
@@ -156,7 +158,7 @@ describe("PUT /api/records/:id", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ amount: 100 });
 
-    expect(res.statusCode).toBe(404);
+    assert.strictEqual(res.statusCode, 404);
   });
 });
 
@@ -169,14 +171,14 @@ describe("DELETE /api/records/:id", () => {
       .delete(`/api/records/${record.id}`)
       .set("Authorization", `Bearer ${adminToken}`);
 
-    expect(delRes.statusCode).toBe(200);
+    assert.strictEqual(delRes.statusCode, 200);
 
     // Record should no longer appear in list
     const getRes = await request(app)
       .get(`/api/records/${record.id}`)
       .set("Authorization", `Bearer ${adminToken}`);
 
-    expect(getRes.statusCode).toBe(404);
+    assert.strictEqual(getRes.statusCode, 404);
   });
 
   it("viewer cannot delete a record (403)", async () => {
@@ -187,6 +189,10 @@ describe("DELETE /api/records/:id", () => {
       .delete(`/api/records/${record.id}`)
       .set("Authorization", `Bearer ${viewerToken}`);
 
-    expect(res.statusCode).toBe(403);
+    assert.strictEqual(res.statusCode, 403);
   });
+});
+
+after(() => {
+  require("../src/config/database").resetDb();
 });

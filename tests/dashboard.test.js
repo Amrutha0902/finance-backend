@@ -1,3 +1,5 @@
+const { describe, it, beforeEach, after } = require("node:test");
+const assert = require("node:assert/strict");
 const request = require("supertest");
 const bcrypt  = require("bcryptjs");
 
@@ -37,10 +39,10 @@ describe("GET /api/dashboard/summary", () => {
       .get("/api/dashboard/summary")
       .set("Authorization", `Bearer ${adminToken}`);
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.total_income).toBe(5800);
-    expect(res.body.data.total_expenses).toBe(1200);
-    expect(res.body.data.net_balance).toBe(4600);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.data.total_income, 5800);
+    assert.strictEqual(res.body.data.total_expenses, 1200);
+    assert.strictEqual(res.body.data.net_balance, 4600);
   });
 
   it("viewer can access summary", async () => {
@@ -48,7 +50,7 @@ describe("GET /api/dashboard/summary", () => {
       .get("/api/dashboard/summary")
       .set("Authorization", `Bearer ${viewerToken}`);
 
-    expect(res.statusCode).toBe(200);
+    assert.strictEqual(res.statusCode, 200);
   });
 });
 
@@ -58,8 +60,8 @@ describe("GET /api/dashboard/categories", () => {
       .get("/api/dashboard/categories")
       .set("Authorization", `Bearer ${analystToken}`);
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data).toBeInstanceOf(Array);
+    assert.strictEqual(res.statusCode, 200);
+    assert.ok(res.body.data instanceof Array);
   });
 
   it("viewer cannot access category breakdown (403)", async () => {
@@ -67,7 +69,7 @@ describe("GET /api/dashboard/categories", () => {
       .get("/api/dashboard/categories")
       .set("Authorization", `Bearer ${viewerToken}`);
 
-    expect(res.statusCode).toBe(403);
+    assert.strictEqual(res.statusCode, 403);
   });
 });
 
@@ -77,8 +79,8 @@ describe("GET /api/dashboard/trends/monthly", () => {
       .get("/api/dashboard/trends/monthly")
       .set("Authorization", `Bearer ${adminToken}`);
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.length).toBe(12);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.data.length, 12);
   });
 
   it("viewer cannot access monthly trends (403)", async () => {
@@ -86,7 +88,7 @@ describe("GET /api/dashboard/trends/monthly", () => {
       .get("/api/dashboard/trends/monthly")
       .set("Authorization", `Bearer ${viewerToken}`);
 
-    expect(res.statusCode).toBe(403);
+    assert.strictEqual(res.statusCode, 403);
   });
 });
 
@@ -96,7 +98,11 @@ describe("GET /api/dashboard/recent", () => {
       .get("/api/dashboard/recent")
       .set("Authorization", `Bearer ${viewerToken}`);
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.length).toBeGreaterThan(0);
+    assert.strictEqual(res.statusCode, 200);
+    assert.ok(res.body.data.length > 0);
   });
+});
+
+after(() => {
+  require("../src/config/database").resetDb();
 });

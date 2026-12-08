@@ -1,3 +1,5 @@
+const { describe, it, beforeEach, after } = require("node:test");
+const assert = require("node:assert/strict");
 const request = require("supertest");
 const bcrypt  = require("bcryptjs");
 
@@ -16,12 +18,12 @@ describe("POST /api/auth/register", () => {
       .post("/api/auth/register")
       .send({ name: "Jane Test", email: "jane@test.com", password: "pass123" });
 
-    expect(res.statusCode).toBe(201);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.token).toBeDefined();
-    expect(res.body.data.user.role).toBe("viewer");
-    expect(res.body.data.user.status).toBe("active");
-    expect(res.body.data.user.password).toBeUndefined();
+    assert.strictEqual(res.statusCode, 201);
+    assert.strictEqual(res.body.success, true);
+    assert.notStrictEqual(res.body.data.token, undefined);
+    assert.strictEqual(res.body.data.user.role, "viewer");
+    assert.strictEqual(res.body.data.user.status, "active");
+    assert.strictEqual(res.body.data.user.password, undefined);
   });
 
   it("returns 409 if email is already registered", async () => {
@@ -32,8 +34,8 @@ describe("POST /api/auth/register", () => {
       .post("/api/auth/register")
       .send({ name: "Dup", email: "dup@test.com", password: "pass123" });
 
-    expect(res.statusCode).toBe(409);
-    expect(res.body.success).toBe(false);
+    assert.strictEqual(res.statusCode, 409);
+    assert.strictEqual(res.body.success, false);
   });
 
   it("returns 422 for missing name", async () => {
@@ -41,8 +43,8 @@ describe("POST /api/auth/register", () => {
       .post("/api/auth/register")
       .send({ email: "x@test.com", password: "pass123" });
 
-    expect(res.statusCode).toBe(422);
-    expect(res.body.errors).toBeDefined();
+    assert.strictEqual(res.statusCode, 422);
+    assert.notStrictEqual(res.body.errors, undefined);
   });
 
   it("returns 422 for password shorter than 6 characters", async () => {
@@ -50,7 +52,7 @@ describe("POST /api/auth/register", () => {
       .post("/api/auth/register")
       .send({ name: "Test", email: "x@test.com", password: "123" });
 
-    expect(res.statusCode).toBe(422);
+    assert.strictEqual(res.statusCode, 422);
   });
 
   it("registered user can immediately log in", async () => {
@@ -62,8 +64,8 @@ describe("POST /api/auth/register", () => {
       .post("/api/auth/login")
       .send({ email: "auto@test.com", password: "pass123" });
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.token).toBeDefined();
+    assert.strictEqual(res.statusCode, 200);
+    assert.notStrictEqual(res.body.data.token, undefined);
   });
 });
 
@@ -77,10 +79,10 @@ describe("POST /api/auth/login", () => {
       .post("/api/auth/login")
       .send({ email: "login@test.com", password: "pass123" });
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.token).toBeDefined();
-    expect(res.body.data.user.password).toBeUndefined();
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.success, true);
+    assert.notStrictEqual(res.body.data.token, undefined);
+    assert.strictEqual(res.body.data.user.password, undefined);
   });
 
   it("returns 401 for wrong password", async () => {
@@ -91,7 +93,7 @@ describe("POST /api/auth/login", () => {
       .post("/api/auth/login")
       .send({ email: "bad@test.com", password: "wrong" });
 
-    expect(res.statusCode).toBe(401);
+    assert.strictEqual(res.statusCode, 401);
   });
 
   it("returns 401 for non-existent email", async () => {
@@ -99,7 +101,7 @@ describe("POST /api/auth/login", () => {
       .post("/api/auth/login")
       .send({ email: "nobody@test.com", password: "pass" });
 
-    expect(res.statusCode).toBe(401);
+    assert.strictEqual(res.statusCode, 401);
   });
 
   it("returns 422 for missing email field", async () => {
@@ -107,8 +109,8 @@ describe("POST /api/auth/login", () => {
       .post("/api/auth/login")
       .send({ password: "pass123" });
 
-    expect(res.statusCode).toBe(422);
-    expect(res.body.errors).toBeDefined();
+    assert.strictEqual(res.statusCode, 422);
+    assert.notStrictEqual(res.body.errors, undefined);
   });
 
   it("returns 403 for inactive user", async () => {
@@ -123,7 +125,7 @@ describe("POST /api/auth/login", () => {
       .post("/api/auth/login")
       .send({ email: "inactive@test.com", password: "pass123" });
 
-    expect(res.statusCode).toBe(403);
+    assert.strictEqual(res.statusCode, 403);
   });
 });
 
@@ -143,13 +145,13 @@ describe("GET /api/auth/me", () => {
       .get("/api/auth/me")
       .set("Authorization", `Bearer ${token}`);
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.email).toBe("me@test.com");
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.data.email, "me@test.com");
   });
 
   it("returns 401 without token", async () => {
     const res = await request(app).get("/api/auth/me");
-    expect(res.statusCode).toBe(401);
+    assert.strictEqual(res.statusCode, 401);
   });
 
   it("returns 401 with a malformed token", async () => {
@@ -157,6 +159,10 @@ describe("GET /api/auth/me", () => {
       .get("/api/auth/me")
       .set("Authorization", "Bearer not.a.real.token");
 
-    expect(res.statusCode).toBe(401);
+    assert.strictEqual(res.statusCode, 401);
   });
+});
+
+after(() => {
+  require("../src/config/database").resetDb();
 });

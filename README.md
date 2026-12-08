@@ -38,7 +38,7 @@ Managing money requires precise math, secure data storage, and strict rules abou
 - JWT (Stateless Authentication)
 - bcryptjs (Password Hashing)
 - Zod (Data Validation)
-- Jest + Supertest (Automated Testing)
+- Node.js Native Test Runner + Supertest (Automated Testing)
 - Swagger/OpenAPI (API Documentation)
 - Helmet.js (Security Headers)
 - express-rate-limit (API Rate Limiting)

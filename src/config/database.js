@@ -24,7 +24,7 @@ function getDb() {
 
 /**
  * Resets the database connection.
- * Essential for test isolation in Jest.
+ * Essential for database isolation during automated tests.
  */
 function resetDb() {
   if (db) {
