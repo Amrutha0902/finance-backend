@@ -1,4 +1,4 @@
-const { v4: uuidv4 } = require("uuid");
+const { randomUUID: uuidv4 } = require("node:crypto");
 const { getDb }      = require("../config/database");
 const { parsePagination, buildPaginationMeta } = require("../utils/pagination");
 

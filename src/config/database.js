@@ -76,7 +76,7 @@ function seedAdmin() {
     .get("admin@finance.com");
 
   if (!existing) {
-    const { v4: uuidv4 } = require("uuid");
+    const { randomUUID: uuidv4 } = require("node:crypto");
     const hashed = bcrypt.hashSync("admin123", 10);
 
     db.prepare(`
