@@ -3,7 +3,7 @@
   "info": {
     "title": "FinLedger API",
     "version": "2.0.0",
-    "description": "\nA REST API for a finance dashboard system.\n\n## Roles & Permissions\n| Role    | Records      | Dashboard Summary | Insights (trends/categories) | User Management |\n|---------|-------------|-------------------|------------------------------|-----------------|\n| Admin   | Full CRUD   | ✅                | ✅                           | ✅              |\n| Analyst | Read only   | ✅                | ✅                           | ❌              |\n| Viewer  | Read only   | ✅                | ❌                           | ❌              |\n\n## Authentication\nAll protected routes require a **Bearer token** in the Authorization header.\n1. Log in via `POST /api/auth/login` (accounts are created by administrators or by redeeming an invitation)\n2. Copy the `token` from the response\n3. Click **Authorize** (top right), paste the token and click **Authorize**\n      ",
+    "description": "\nA REST API for a finance dashboard system.\n\n## Roles & Permissions\n| Role    | Records      | Dashboard Summary | Insights (trends/categories) | User Management |\n|---------|-------------|-------------------|------------------------------|-----------------|\n| Admin   | Full CRUD   | ✅                | ✅                           | ✅              |\n| Analyst | Read only   | ✅                | ✅                           | ❌              |\n| Viewer  | Read only   | ✅                | ❌                           | ❌              |\n\n## Authentication\nAll protected routes require a **Bearer token** in the Authorization header.\n1. Log in via `POST /api/auth/login` (accounts are created by administrators or by redeeming an invitation)\n2. Copy the `token` from the response\n3. Click **Authorize** (top right), paste the token and click **Authorize**\n      \n## Rate limits\nAll /api routes are limited per client IP (default 300 requests / 15 min). Authentication endpoints have a stricter per-IP limit (default 20 / 15 min) and login additionally limits failed attempts per account (default 10 / 15 min). Exceeding a limit returns 429 with a Retry-After header.\n",
     "contact": {
       "name": "Finance Backend"
     }
@@ -668,6 +668,24 @@
           },
           "403": {
             "description": "Forbidden — Admin role required"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -708,6 +726,24 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -751,6 +787,24 @@
           },
           "404": {
             "description": "User not found"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -809,6 +863,24 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -846,6 +918,24 @@
           },
           "409": {
             "description": "Last active administrator, or user is referenced by financial records (deactivate instead)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -975,6 +1065,24 @@
           },
           "422": {
             "description": "Invalid query parameters"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -1037,6 +1145,24 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1078,6 +1204,24 @@
           },
           "404": {
             "description": "Record not found or has been deleted"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -1130,6 +1274,24 @@
           },
           "422": {
             "description": "Validation error"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -1164,6 +1326,24 @@
           },
           "404": {
             "description": "Record not found"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1205,6 +1385,24 @@
           },
           "401": {
             "description": "Unauthorized"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1245,6 +1443,24 @@
           },
           "401": {
             "description": "Unauthorized"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1289,6 +1505,24 @@
           },
           "403": {
             "description": "Forbidden — Viewer role cannot access insights"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1344,6 +1578,24 @@
           },
           "403": {
             "description": "Forbidden — Viewer role cannot access insights"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1388,6 +1640,24 @@
           },
           "403": {
             "description": "Forbidden"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1451,7 +1721,15 @@
             }
           },
           "429": {
-            "description": "Too many requests",
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1520,6 +1798,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many attempts from this client or too many failed attempts for this account",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1549,6 +1845,24 @@
           },
           "401": {
             "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1604,6 +1918,24 @@
           },
           "422": {
             "description": "Invalid query parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1674,7 +2006,15 @@
             }
           },
           "429": {
-            "description": "Too many requests",
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1735,6 +2075,24 @@
           },
           "404": {
             "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1833,7 +2191,15 @@
             }
           },
           "429": {
-            "description": "Too many requests",
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1912,6 +2278,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -1969,6 +2353,24 @@
           },
           "422": {
             "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2036,6 +2438,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2090,6 +2510,24 @@
           },
           "404": {
             "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the limit resets"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {

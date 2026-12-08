@@ -140,7 +140,7 @@ function loadConfig(env = process.env) {
       windowMs: parseIntSetting(env, "RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000, { min: 1000, max: 24 * 60 * 60 * 1000 }),
       apiMax: parseIntSetting(env, "RATE_LIMIT_API_MAX", 300, { min: 1, max: 1_000_000 }),
       authMax: parseIntSetting(env, "RATE_LIMIT_AUTH_MAX", 20, { min: 1, max: 1_000_000 }),
-      accountFailureMax: parseIntSetting(env, "RATE_LIMIT_ACCOUNT_FAILURES", 5, { min: 1, max: 1_000_000 }),
+      accountFailureMax: parseIntSetting(env, "RATE_LIMIT_ACCOUNT_FAILURES", 10, { min: 1, max: 1_000_000 }),
     }),
     shutdownTimeoutMs: parseIntSetting(env, "SHUTDOWN_TIMEOUT_MS", 10_000, { min: 1000, max: 120_000 }),
   });

@@ -11,7 +11,7 @@ const { requestContext }  = require("./middlewares/requestContext.middleware");
 const { requestLogger }   = require("./middlewares/requestLogger.middleware");
 const { apiSecurityHeaders, docsSecurityHeaders } = require("./middlewares/securityHeaders.middleware");
 const { notFound, globalErrorHandler } = require("./middlewares/error.middleware");
-const { apiLimiter }      = require("./middlewares/rateLimiter.middleware");
+const { apiLimiter, createRateLimiters } = require("./middlewares/rateLimiter.middleware");
 
 /**
  * Builds a fully configured Express application.
@@ -23,6 +23,7 @@ function createApp({ config = getConfig() } = {}) {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", config.trustProxy);
+  app.locals.rateLimiters = createRateLimiters(config.rateLimit);
 
   app.use(requestContext);
   app.use(requestLogger);

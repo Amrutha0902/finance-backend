@@ -7,6 +7,12 @@ process.env.DB_PATH      = ":memory:";
 process.env.JWT_SECRET   = require("node:crypto").randomBytes(32).toString("hex");
 process.env.NODE_ENV     = "test";
 process.env.BCRYPT_COST  = "10"; // policy floor in non-production; keeps the suite fast
+// Rate limiting is NOT bypassed in tests. Functional suites run with generous
+// limits; tests/rateLimit.test.js builds apps with small limits and verifies
+// real enforcement.
+process.env.RATE_LIMIT_API_MAX          = "100000";
+process.env.RATE_LIMIT_AUTH_MAX         = "100000";
+process.env.RATE_LIMIT_ACCOUNT_FAILURES = "100000";
 
 // Must be required AFTER env vars are set
 const { initializeSchema, resetDb } = require("../src/config/database");
