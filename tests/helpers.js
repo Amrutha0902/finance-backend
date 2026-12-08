@@ -4,7 +4,7 @@ const { randomUUID: uuidv4 } = require("node:crypto");
 
 // Point all DB calls to an in-memory database during tests
 process.env.DB_PATH      = ":memory:";
-process.env.JWT_SECRET   = "test_secret";
+process.env.JWT_SECRET   = require("node:crypto").randomBytes(32).toString("hex");
 process.env.NODE_ENV     = "test";
 
 // Must be required AFTER env vars are set
