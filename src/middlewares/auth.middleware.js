@@ -1,23 +1,34 @@
-const { verifyToken } = require("../utils/jwt");
-const { getDb }       = require("../config/database");
-const { error }       = require("../utils/response");
+const { verifyToken }        = require("../utils/jwt");
+const { findActiveSession }  = require("../services/session.service");
+const { error }              = require("../utils/response");
+
+// Exactly "Bearer <header>.<payload>.<signature>" — nothing more, nothing less.
+const BEARER_PATTERN = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/;
+const MAX_HEADER_LENGTH = 4096;
 
 /**
- * Middleware: Verifies Bearer JWT token.
- * Attaches the full user object to req.user on success.
+ * Authenticates a request:
+ *  1. strictly parses the Authorization header,
+ *  2. verifies the JWT (signature, algorithm, issuer, audience, lifetime, claims),
+ *  3. requires a matching, unrevoked, unexpired server-side session,
+ *  4. loads the current user from the database — roles and status come from the
+ *     database, never from the token, so changes take effect immediately.
+ * The password hash is never attached to the request.
  */
 function authenticate(req, res, next) {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+  const header = req.headers.authorization;
+  if (!header) {
     return error(res, "Authentication required. Provide a Bearer token.", 401);
   }
 
-  const token = authHeader.split(" ")[1];
+  const match = header.length <= MAX_HEADER_LENGTH ? BEARER_PATTERN.exec(header) : null;
+  if (!match) {
+    return error(res, "Invalid authorization header.", 401);
+  }
 
   let decoded;
   try {
-    decoded = verifyToken(token);
+    decoded = verifyToken(match[1]);
   } catch (err) {
     if (err.name === "TokenExpiredError") {
       return error(res, "Token has expired. Please log in again.", 401);
@@ -25,19 +36,18 @@ function authenticate(req, res, next) {
     return error(res, "Invalid token.", 401);
   }
 
-  // Fetch fresh user from DB (catches deactivated accounts mid-session)
-  const db   = getDb();
-  const user = db.prepare("SELECT * FROM users WHERE id = ?").get(decoded.id);
-
-  if (!user) {
-    return error(res, "User not found.", 401);
+  const session = findActiveSession(decoded.jti, decoded.id);
+  if (!session) {
+    return error(res, "Session is no longer valid. Please log in again.", 401);
   }
 
-  if (user.status !== "active") {
+  if (session.user.status !== "active") {
     return error(res, "Account is inactive. Contact an administrator.", 403);
   }
 
-  req.user = user;
+  req.user = session.user;
+  req.sessionId = session.sessionId;
+  if (req.context) req.context.userId = session.user.id;
   next();
 }
 

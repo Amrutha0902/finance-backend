@@ -6,6 +6,7 @@ const { randomUUID: uuidv4 } = require("node:crypto");
 process.env.DB_PATH      = ":memory:";
 process.env.JWT_SECRET   = require("node:crypto").randomBytes(32).toString("hex");
 process.env.NODE_ENV     = "test";
+process.env.BCRYPT_COST  = "10"; // policy floor in non-production; keeps the suite fast
 
 // Must be required AFTER env vars are set
 const { initializeSchema, resetDb } = require("../src/config/database");
@@ -58,3 +59,15 @@ function createTestRecord(db, userId, overrides = {}) {
 }
 
 module.exports = { setupTestDb, createTestUser, createTestRecord };
+
+/** Logs in through the real API and returns the access token. */
+async function loginAs(app, email, password = "password123") {
+  const request = require("supertest");
+  const res = await request(app).post("/api/auth/login").send({ email, password });
+  if (res.statusCode !== 200) {
+    throw new Error(`login failed for ${email}: ${res.statusCode} ${JSON.stringify(res.body)}`);
+  }
+  return res.body.data.token;
+}
+
+module.exports.loginAs = loginAs;

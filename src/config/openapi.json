@@ -1,8 +1,8 @@
 {
   "openapi": "3.0.0",
   "info": {
-    "title": "Finance Backend API",
-    "version": "1.0.0",
+    "title": "FinLedger API",
+    "version": "2.0.0",
     "description": "\nA REST API for a finance dashboard system.\n\n## Roles & Permissions\n| Role    | Records      | Dashboard Summary | Insights (trends/categories) | User Management |\n|---------|-------------|-------------------|------------------------------|-----------------|\n| Admin   | Full CRUD   | ✅                | ✅                           | ✅              |\n| Analyst | Read only   | ✅                | ✅                           | ❌              |\n| Viewer  | Read only   | ✅                | ❌                           | ❌              |\n\n## Authentication\nAll protected routes require a **Bearer token** in the Authorization header.\n1. Register via `POST /api/auth/register` or login via `POST /api/auth/login`\n2. Copy the `token` from the response\n3. Click **Authorize** (top right), paste the token and click **Authorize**\n      ",
     "contact": {
       "name": "Finance Backend"
@@ -474,6 +474,29 @@
                 }
               }
             }
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Correlation ID, also returned in the X-Request-Id header."
+          }
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 12,
+            "description": "12+ characters, at most 72 UTF-8 bytes, not common, must not contain your e-mail or name."
           }
         }
       }
@@ -650,7 +673,7 @@
       },
       "put": {
         "summary": "Update a user's name, role, or status",
-        "description": "All fields are optional — send only what you want to change.",
+        "description": "Updates name, role or status. Deactivation and role changes revoke the user's sessions. The last active administrator cannot be demoted or deactivated.",
         "tags": [
           "Users"
         ],
@@ -691,6 +714,16 @@
           "404": {
             "description": "User not found"
           },
+          "409": {
+            "description": "Change would leave no active administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation error"
           }
@@ -727,6 +760,16 @@
           },
           "404": {
             "description": "User not found"
+          },
+          "409": {
+            "description": "Last active administrator, or user is referenced by financial records (deactivate instead)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1413,6 +1456,230 @@
           }
         }
       }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "Log out (revoke the current session)",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Revokes the session behind the presented token. With `all=true`, revokes every session of the caller.",
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session(s) revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid query parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/change-password": {
+      "post": {
+        "summary": "Change your password",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Re-verifies the current password, enforces the password policy, revokes all existing sessions and returns a new token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password changed; new token issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Current password incorrect",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Password policy violation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{id}/sessions": {
+      "delete": {
+        "summary": "Revoke all sessions of a user (Admin only)",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessions revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Liveness probe",
+        "tags": [
+          "Operations"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Process is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "summary": "Readiness probe (database reachable, schema current)",
+        "tags": [
+          "Operations"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Ready"
+          },
+          "503": {
+            "description": "Not ready"
+          }
+        }
+      }
     }
   },
   "tags": [
@@ -1431,6 +1698,10 @@
     {
       "name": "Auth",
       "description": "Authentication — register, login, and profile"
+    },
+    {
+      "name": "Operations",
+      "description": "Health and readiness probes"
     }
   ]
 }

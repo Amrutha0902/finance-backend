@@ -16,7 +16,7 @@ describe("POST /api/auth/register", () => {
   it("creates a new viewer account and returns a token", async () => {
     const res = await request(app)
       .post("/api/auth/register")
-      .send({ name: "Jane Test", email: "jane@test.com", password: "pass123" });
+      .send({ name: "Jane Test", email: "jane@test.com", password: "Ledger-Ready-2026" });
 
     assert.strictEqual(res.statusCode, 201);
     assert.strictEqual(res.body.success, true);
@@ -32,7 +32,7 @@ describe("POST /api/auth/register", () => {
 
     const res = await request(app)
       .post("/api/auth/register")
-      .send({ name: "Dup", email: "dup@test.com", password: "pass123" });
+      .send({ name: "Dup", email: "dup@test.com", password: "Ledger-Ready-2026" });
 
     assert.strictEqual(res.statusCode, 409);
     assert.strictEqual(res.body.success, false);
@@ -41,7 +41,7 @@ describe("POST /api/auth/register", () => {
   it("returns 422 for missing name", async () => {
     const res = await request(app)
       .post("/api/auth/register")
-      .send({ email: "x@test.com", password: "pass123" });
+      .send({ email: "x@test.com", password: "Ledger-Ready-2026" });
 
     assert.strictEqual(res.statusCode, 422);
     assert.notStrictEqual(res.body.errors, undefined);
@@ -58,11 +58,11 @@ describe("POST /api/auth/register", () => {
   it("registered user can immediately log in", async () => {
     await request(app)
       .post("/api/auth/register")
-      .send({ name: "Auto", email: "auto@test.com", password: "pass123" });
+      .send({ name: "Auto", email: "auto@test.com", password: "Ledger-Ready-2026" });
 
     const res = await request(app)
       .post("/api/auth/login")
-      .send({ email: "auto@test.com", password: "pass123" });
+      .send({ email: "auto@test.com", password: "Ledger-Ready-2026" });
 
     assert.strictEqual(res.statusCode, 200);
     assert.notStrictEqual(res.body.data.token, undefined);

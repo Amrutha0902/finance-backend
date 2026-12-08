@@ -12,16 +12,15 @@ function listUsers(req, res, next) {
 
 function getUserById(req, res, next) {
   try {
-    const user = userService.getUserById(req.params.id);
-    return success(res, user, "User retrieved.");
+    return success(res, userService.getUserById(req.params.id), "User retrieved.");
   } catch (err) {
     next(err);
   }
 }
 
-function createUser(req, res, next) {
+async function createUser(req, res, next) {
   try {
-    const user = userService.createUser(req.body);
+    const user = await userService.createUser(req.body);
     return success(res, user, "User created successfully.", 201);
   } catch (err) {
     next(err);
@@ -30,8 +29,7 @@ function createUser(req, res, next) {
 
 function updateUser(req, res, next) {
   try {
-    const user = userService.updateUser(req.params.id, req.body);
-    return success(res, user, "User updated successfully.");
+    return success(res, userService.updateUser(req.params.id, req.body), "User updated successfully.");
   } catch (err) {
     next(err);
   }
@@ -46,4 +44,12 @@ function deleteUser(req, res, next) {
   }
 }
 
-module.exports = { listUsers, getUserById, createUser, updateUser, deleteUser };
+function revokeSessions(req, res, next) {
+  try {
+    return success(res, userService.revokeAllSessions(req.params.id), "User sessions revoked.");
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { listUsers, getUserById, createUser, updateUser, deleteUser, revokeSessions };

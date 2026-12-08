@@ -1,9 +1,17 @@
 const express   = require("express");
 const router    = express.Router();
 
-router.use("/auth",      require("./auth.routes"));
-router.use("/users",     require("./user.routes"));
-router.use("/records",   require("./record.routes"));
-router.use("/dashboard", require("./dashboard.routes"));
+/** Mount table, also used by the OpenAPI contract test to enumerate every route. */
+const mounts = {
+  "/auth":      require("./auth.routes"),
+  "/users":     require("./user.routes"),
+  "/records":   require("./record.routes"),
+  "/dashboard": require("./dashboard.routes"),
+};
 
+for (const [path, subRouter] of Object.entries(mounts)) {
+  router.use(path, subRouter);
+}
+
+router.mounts = mounts;
 module.exports = router;

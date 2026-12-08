@@ -2,53 +2,27 @@ const { PERMISSIONS } = require("../config/constants");
 const { error }        = require("../utils/response");
 
 /**
- * Middleware factory: restricts route to specific roles.
- * Usage: authorize('admin', 'analyst')
- */
-function authorize(...roles) {
-  return (req, res, next) => {
-    if (!req.user) {
-      return error(res, "Authentication required.", 401);
-    }
-
-    if (!roles.includes(req.user.role)) {
-      return error(
-        res,
-        `Access denied. Required role(s): ${roles.join(", ")}.`,
-        403
-      );
-    }
-
-    next();
-  };
-}
-
-/**
- * Middleware factory: restricts route to users with a named permission.
+ * Middleware factory: restricts a route to users holding a named permission.
+ * `req.user.role` is the role currently stored in the database (loaded by
+ * `authenticate`), never a claim taken from the token.
  * Usage: can('CREATE_RECORD')
  */
 function can(permission) {
+  const allowedRoles = PERMISSIONS[permission];
+  if (!allowedRoles) {
+    // Fail at startup rather than at request time for a misspelt permission.
+    throw new Error(`Unknown permission: ${permission}`);
+  }
+
   return (req, res, next) => {
     if (!req.user) {
       return error(res, "Authentication required.", 401);
     }
-
-    const allowedRoles = PERMISSIONS[permission];
-
-    if (!allowedRoles) {
-      return error(res, `Unknown permission: ${permission}.`, 500);
-    }
-
     if (!allowedRoles.includes(req.user.role)) {
-      return error(
-        res,
-        `You do not have permission to perform this action.`,
-        403
-      );
+      return error(res, "You do not have permission to perform this action.", 403);
     }
-
     next();
   };
 }
 
-module.exports = { authorize, can };
+module.exports = { can };
