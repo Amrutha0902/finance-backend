@@ -42,7 +42,7 @@ app.use(
   swaggerUi.setup(swaggerSpec, {
     customSiteTitle: "Finance Backend API",
     swaggerOptions: {
-      persistAuthorization: true,   // token survives page refresh
+      persistAuthorization: false,  // do not persist access tokens
       displayRequestDuration: true, // shows how long each request took
       defaultModelsExpandDepth: 1,
       docExpansion: "list",         // start with endpoints collapsed
