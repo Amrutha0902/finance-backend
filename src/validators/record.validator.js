@@ -2,10 +2,10 @@ const { z } = require("zod");
 
 const createRecordSchema = z.object({
   amount: z
-    .number({ invalid_type_error: "Amount must be a number." })
+    .number({ error: "Amount must be a number." })
     .positive("Amount must be greater than 0."),
   type: z.enum(["income", "expense"], {
-    errorMap: () => ({ message: "Type must be 'income' or 'expense'." }),
+    error: () => ({ message: "Type must be 'income' or 'expense'." }),
   }),
   category: z.string().min(1, "Category is required.").max(100),
   date: z
@@ -16,7 +16,7 @@ const createRecordSchema = z.object({
 
 const updateRecordSchema = z.object({
   amount: z
-    .number({ invalid_type_error: "Amount must be a number." })
+    .number({ error: "Amount must be a number." })
     .positive("Amount must be greater than 0.")
     .optional(),
   type: z.enum(["income", "expense"]).optional(),
