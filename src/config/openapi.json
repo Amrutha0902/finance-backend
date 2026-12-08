@@ -3,7 +3,7 @@
   "info": {
     "title": "FinLedger API",
     "version": "2.0.0",
-    "description": "\nA REST API for a finance dashboard system.\n\n## Roles & Permissions\n| Role    | Records      | Dashboard Summary | Insights (trends/categories) | User Management |\n|---------|-------------|-------------------|------------------------------|-----------------|\n| Admin   | Full CRUD   | ✅                | ✅                           | ✅              |\n| Analyst | Read only   | ✅                | ✅                           | ❌              |\n| Viewer  | Read only   | ✅                | ❌                           | ❌              |\n\n## Authentication\nAll protected routes require a **Bearer token** in the Authorization header.\n1. Register via `POST /api/auth/register` or login via `POST /api/auth/login`\n2. Copy the `token` from the response\n3. Click **Authorize** (top right), paste the token and click **Authorize**\n      ",
+    "description": "\nA REST API for a finance dashboard system.\n\n## Roles & Permissions\n| Role    | Records      | Dashboard Summary | Insights (trends/categories) | User Management |\n|---------|-------------|-------------------|------------------------------|-----------------|\n| Admin   | Full CRUD   | ✅                | ✅                           | ✅              |\n| Analyst | Read only   | ✅                | ✅                           | ❌              |\n| Viewer  | Read only   | ✅                | ❌                           | ❌              |\n\n## Authentication\nAll protected routes require a **Bearer token** in the Authorization header.\n1. Log in via `POST /api/auth/login` (accounts are created by administrators or by redeeming an invitation)\n2. Copy the `token` from the response\n3. Click **Authorize** (top right), paste the token and click **Authorize**\n      ",
     "contact": {
       "name": "Finance Backend"
     }
@@ -27,25 +27,27 @@
       "RegisterRequest": {
         "type": "object",
         "required": [
+          "invitationToken",
           "name",
-          "email",
           "password"
         ],
+        "additionalProperties": false,
         "properties": {
+          "invitationToken": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "One-time token issued by an administrator"
+          },
           "name": {
             "type": "string",
-            "example": "Jane Viewer",
-            "minLength": 2
-          },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "example": "jane@example.com"
+            "minLength": 2,
+            "maxLength": 100,
+            "example": "Jane Doe"
           },
           "password": {
             "type": "string",
-            "minLength": 6,
-            "format": "password"
+            "minLength": 12,
+            "description": "12+ characters, at most 72 UTF-8 bytes, not common, must not contain your e-mail or name."
           }
         }
       },
@@ -497,6 +499,87 @@
             "type": "string",
             "minLength": 12,
             "description": "12+ characters, at most 72 UTF-8 bytes, not common, must not contain your e-mail or name."
+          }
+        }
+      },
+      "PasswordResetRequest": {
+        "type": "object",
+        "required": [
+          "token",
+          "newPassword"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "One-time token issued by an administrator"
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 12
+          }
+        }
+      },
+      "CreateInvitationRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "role"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "analyst",
+              "viewer"
+            ]
+          }
+        }
+      },
+      "Invitation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "analyst",
+              "viewer"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "revoked",
+              "expired"
+            ]
+          },
+          "created_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }
@@ -1311,8 +1394,8 @@
     },
     "/api/auth/register": {
       "post": {
-        "summary": "Register a new account (public)",
-        "description": "Creates a new user account with the **viewer** role by default. Admins can create accounts with any role via `POST /api/users`.\n",
+        "summary": "Register with an invitation",
+        "description": "Public self-registration is disabled. An administrator issues a one-time invitation (POST /api/users/invitations) fixing the e-mail address and role; the invitee redeems it here and is signed in.",
         "tags": [
           "Auth"
         ],
@@ -1328,7 +1411,7 @@
         },
         "responses": {
           "201": {
-            "description": "Account created successfully — returns token + user",
+            "description": "Account created and signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -1337,8 +1420,18 @@
               }
             }
           },
+          "400": {
+            "description": "Invitation invalid, used, revoked or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "Email already registered",
+            "description": "E-mail already registered",
             "content": {
               "application/json": {
                 "schema": {
@@ -1348,7 +1441,17 @@
             }
           },
           "422": {
-            "description": "Validation failed",
+            "description": "Validation or password policy error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
             "content": {
               "application/json": {
                 "schema": {
@@ -1677,6 +1780,323 @@
           },
           "503": {
             "description": "Not ready"
+          }
+        }
+      }
+    },
+    "/api/auth/password-reset": {
+      "post": {
+        "summary": "Complete an administrator-issued password reset",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Sets a new password with a one-time reset token. All sessions of the user are revoked.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Token invalid or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Password policy violation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/invitations": {
+      "post": {
+        "summary": "Invite a user (Admin only)",
+        "tags": [
+          "Users"
+        ],
+        "description": "Returns a one-time token (shown only once) to deliver to the invitee out of band. Valid for 72 hours. Re-inviting the same e-mail revokes earlier invitations.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInvitationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Invitation created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "E-mail already registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List invitations (Admin only)",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "accepted",
+                "revoked",
+                "expired"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invitations (tokens are never returned)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/invitations/{invitationId}": {
+      "delete": {
+        "summary": "Revoke a pending invitation (Admin only)",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invitation revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending invitation with this ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{id}/password-reset": {
+      "post": {
+        "summary": "Issue a password reset token (Admin only)",
+        "tags": [
+          "Users"
+        ],
+        "description": "Administrator-assisted account recovery. Returns a one-time token valid for 1 hour; deliver it to the user out of band.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Reset token issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }

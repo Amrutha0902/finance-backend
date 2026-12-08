@@ -27,11 +27,32 @@ const roleSchema = z.enum(ROLE_VALUES, {
   error: () => ({ message: "Role must be admin, analyst, or viewer." }),
 });
 
+// One-time tokens are 32 random bytes encoded as base64url (43 characters).
+const oneTimeTokenSchema = z.string({ error: "Token is required." }).regex(/^[A-Za-z0-9_-]{43}$/, "Token is malformed.");
+
+/**
+ * Registration requires an invitation issued by an administrator.
+ * The e-mail address and role come from the invitation, not from the request.
+ */
 const registerSchema = z.object({
-  name:     nameSchema,
-  email:    emailSchema,
-  password: newPasswordSchema,
-});
+  invitationToken: oneTimeTokenSchema,
+  name:            nameSchema,
+  password:        newPasswordSchema,
+}).strict();
+
+const passwordResetSchema = z.object({
+  token:       oneTimeTokenSchema,
+  newPassword: newPasswordSchema,
+}).strict();
+
+const createInvitationSchema = z.object({
+  email: emailSchema,
+  role:  roleSchema,
+}).strict();
+
+const invitationQuerySchema = z.object({
+  status: z.enum(["pending", "accepted", "revoked", "expired"]).optional(),
+}).strict();
 
 const loginSchema = z.object({
   email:    emailSchema,
@@ -79,6 +100,9 @@ const userQuerySchema = z.object({
 module.exports = {
   emailSchema,
   registerSchema,
+  passwordResetSchema,
+  createInvitationSchema,
+  invitationQuerySchema,
   loginSchema,
   changePasswordSchema,
   logoutQuerySchema,

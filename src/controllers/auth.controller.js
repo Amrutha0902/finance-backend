@@ -1,10 +1,10 @@
 const authService = require("../services/auth.service");
+const accountTokens = require("../services/accountToken.service");
 const { success } = require("../utils/response");
 
 async function register(req, res, next) {
   try {
-    const { name, email, password } = req.body;
-    const result = await authService.register(name, email, password);
+    const result = await accountTokens.acceptInvitation(req.body);
     return success(res, result, "Account created successfully.", 201);
   } catch (err) {
     next(err);
@@ -48,4 +48,13 @@ async function changePassword(req, res, next) {
   }
 }
 
-module.exports = { register, login, getProfile, logout, changePassword };
+async function resetPassword(req, res, next) {
+  try {
+    await accountTokens.completePasswordReset(req.body);
+    return success(res, null, "Password has been reset. Please log in with your new password.");
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { register, login, getProfile, logout, changePassword, resetPassword };

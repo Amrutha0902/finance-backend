@@ -1,4 +1,3 @@
-const { randomUUID } = require("node:crypto");
 const { getDb }      = require("../config/database");
 const { normalizeEmail } = require("../utils/email");
 const {
@@ -6,7 +5,7 @@ const {
 } = require("../utils/password");
 const sessions = require("./session.service");
 const { recordAudit } = require("./audit.service");
-const { AppError, unauthorized, forbidden, notFound, unprocessable, conflict } = require("../utils/errors");
+const { AppError, unauthorized, forbidden, notFound, unprocessable } = require("../utils/errors");
 
 const USER_COLUMNS = "id, name, email, role, status, created_at, updated_at";
 const INVALID_CREDENTIALS = "Invalid email or password.";
@@ -22,32 +21,6 @@ function assertPasswordPolicy(password, context) {
       details: issues.map((message) => ({ field: "password", message })),
     });
   }
-}
-
-/**
- * Self-registration — creates a viewer account.
- * (Replaced by invitation-only registration in a later change.)
- */
-async function register(name, email, password) {
-  const normalized = normalizeEmail(email);
-  assertPasswordPolicy(password, { email: normalized, name });
-  const db = getDb();
-
-  if (db.prepare("SELECT 1 FROM users WHERE email = ?").get(normalized)) {
-    throw conflict("Email is already registered.");
-  }
-
-  const id = randomUUID();
-  const hashed = await hashPassword(password);
-  db.prepare(`
-    INSERT INTO users (id, name, email, password, role, status, password_changed_at)
-    VALUES (?, ?, ?, ?, 'viewer', 'active', datetime('now'))
-  `).run(id, name, normalized, hashed);
-
-  const user = getSafeUser(id);
-  recordAudit({ action: "user.register", entityType: "user", entityId: id, actorId: id });
-  const session = sessions.createSession(user);
-  return { token: session.token, expiresAt: session.expiresAt, user };
 }
 
 /**
@@ -131,4 +104,4 @@ async function changePassword(userId, currentPassword, newPassword) {
   return { token: result.token, expiresAt: result.expiresAt };
 }
 
-module.exports = { register, login, getProfile, logout, changePassword, assertPasswordPolicy, getSafeUser };
+module.exports = { login, getProfile, logout, changePassword, assertPasswordPolicy, getSafeUser };

@@ -1,4 +1,5 @@
 const userService = require("../services/user.service");
+const accountTokens = require("../services/accountToken.service");
 const { success, paginated } = require("../utils/response");
 
 function listUsers(req, res, next) {
@@ -52,4 +53,42 @@ function revokeSessions(req, res, next) {
   }
 }
 
-module.exports = { listUsers, getUserById, createUser, updateUser, deleteUser, revokeSessions };
+function createInvitation(req, res, next) {
+  try {
+    const result = accountTokens.createInvitation(req.body, req.user.id);
+    return success(res, result, "Invitation created. Deliver the token to the invitee securely; it is shown only once.", 201);
+  } catch (err) {
+    next(err);
+  }
+}
+
+function listInvitations(req, res, next) {
+  try {
+    return success(res, accountTokens.listInvitations(req.query), "Invitations retrieved.");
+  } catch (err) {
+    next(err);
+  }
+}
+
+function revokeInvitation(req, res, next) {
+  try {
+    accountTokens.revokeInvitation(req.params.invitationId);
+    return success(res, null, "Invitation revoked.");
+  } catch (err) {
+    next(err);
+  }
+}
+
+function issuePasswordReset(req, res, next) {
+  try {
+    const result = accountTokens.createPasswordReset(req.params.id, req.user.id);
+    return success(res, result, "Password reset token issued. Deliver it to the user securely; it is shown only once.", 201);
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = {
+  listUsers, getUserById, createUser, updateUser, deleteUser, revokeSessions,
+  createInvitation, listInvitations, revokeInvitation, issuePasswordReset,
+};

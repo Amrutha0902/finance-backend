@@ -12,45 +12,64 @@ beforeEach(() => {
 });
 
 // ── POST /api/auth/register ──────────────────────────────────────────────────
+// Intentional behaviour change (SEC-04): public self-registration is disabled.
+// Registration now requires a one-time invitation issued by an administrator,
+// and the account receives the e-mail and role fixed in that invitation.
+const accountTokens = require("../src/services/accountToken.service");
+
+function invite(email = "jane@test.com", role = "viewer") {
+  const admin = createTestUser(getDb(), { email: `inviter_${Date.now()}_${Math.random()}@test.com`, role: "admin" });
+  return accountTokens.createInvitation({ email, role }, admin.id).token;
+}
+
 describe("POST /api/auth/register", () => {
-  it("creates a new viewer account and returns a token", async () => {
+  it("rejects self-registration without an invitation", async () => {
     const res = await request(app)
       .post("/api/auth/register")
       .send({ name: "Jane Test", email: "jane@test.com", password: "Ledger-Ready-2026" });
 
+    assert.strictEqual(res.statusCode, 422);
+    assert.strictEqual(getDb().prepare("SELECT COUNT(*) AS n FROM users WHERE email = 'jane@test.com'").get().n, 0);
+  });
+
+  it("creates the invited account with the invited role and returns a token", async () => {
+    const token = invite("jane@test.com", "analyst");
+    const res = await request(app)
+      .post("/api/auth/register")
+      .send({ invitationToken: token, name: "Jane Test", password: "Ledger-Ready-2026" });
+
     assert.strictEqual(res.statusCode, 201);
     assert.strictEqual(res.body.success, true);
     assert.notStrictEqual(res.body.data.token, undefined);
-    assert.strictEqual(res.body.data.user.role, "viewer");
+    assert.strictEqual(res.body.data.user.email, "jane@test.com");
+    assert.strictEqual(res.body.data.user.role, "analyst");
     assert.strictEqual(res.body.data.user.status, "active");
     assert.strictEqual(res.body.data.user.password, undefined);
   });
 
-  it("returns 409 if email is already registered", async () => {
-    const db = getDb();
-    createTestUser(db, { email: "dup@test.com", password: bcrypt.hashSync("p", 10) });
+  it("returns 400 when the invitation has already been used", async () => {
+    const token = invite();
+    const body = { invitationToken: token, name: "Jane Test", password: "Ledger-Ready-2026" };
+    await request(app).post("/api/auth/register").send(body);
+    const res = await request(app).post("/api/auth/register").send(body);
 
-    const res = await request(app)
-      .post("/api/auth/register")
-      .send({ name: "Dup", email: "dup@test.com", password: "Ledger-Ready-2026" });
-
-    assert.strictEqual(res.statusCode, 409);
+    assert.strictEqual(res.statusCode, 400);
     assert.strictEqual(res.body.success, false);
   });
 
   it("returns 422 for missing name", async () => {
     const res = await request(app)
       .post("/api/auth/register")
-      .send({ email: "x@test.com", password: "Ledger-Ready-2026" });
+      .send({ invitationToken: invite(), password: "Ledger-Ready-2026" });
 
     assert.strictEqual(res.statusCode, 422);
     assert.notStrictEqual(res.body.errors, undefined);
   });
 
-  it("returns 422 for password shorter than 6 characters", async () => {
+  it("returns 422 for a password that violates the policy", async () => {
     const res = await request(app)
       .post("/api/auth/register")
-      .send({ name: "Test", email: "x@test.com", password: "123" });
+      .send({ invitationToken: invite(), name: "Test", password: "123" });
 
     assert.strictEqual(res.statusCode, 422);
   });
@@ -58,7 +77,7 @@ describe("POST /api/auth/register", () => {
   it("registered user can immediately log in", async () => {
     await request(app)
       .post("/api/auth/register")
-      .send({ name: "Auto", email: "auto@test.com", password: "Ledger-Ready-2026" });
+      .send({ invitationToken: invite("auto@test.com"), name: "Auto", password: "Ledger-Ready-2026" });
 
     const res = await request(app)
       .post("/api/auth/login")
