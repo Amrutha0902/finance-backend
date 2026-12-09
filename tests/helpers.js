@@ -2,6 +2,15 @@ const Database = require("better-sqlite3");
 const bcrypt   = require("bcryptjs");
 const { randomUUID: uuidv4 } = require("node:crypto");
 
+// Temporary files (scratch databases, backups) live in the project's ignored
+// .tmp/ folder rather than the system temp directory, so tests never fill the
+// system drive and anything left by an interrupted run is easy to find.
+{
+  const tmpRoot = require("node:path").join(__dirname, "..", ".tmp");
+  require("node:fs").mkdirSync(tmpRoot, { recursive: true });
+  process.env.TMP = process.env.TEMP = process.env.TMPDIR = tmpRoot;
+}
+
 // Point all DB calls to an in-memory database during tests
 process.env.DB_PATH      = ":memory:";
 process.env.JWT_SECRET   = require("node:crypto").randomBytes(32).toString("hex");

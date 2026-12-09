@@ -10,7 +10,10 @@
     "test:coverage": "node --experimental-test-coverage --test-coverage-include=src/**/*.js --test-coverage-include=scripts/**/*.js --test-concurrency=1 --test-timeout=30000 --test tests/*.test.js",
     "admin:provision": "node scripts/provision-admin.js",
     "seed:demo": "node scripts/seed-demo.js",
-    "db:preflight": "node scripts/db-preflight.js"
+    "db:preflight": "node scripts/db-preflight.js",
+    "db:backup": "node scripts/db-backup.js",
+    "db:restore": "node scripts/db-restore.js",
+    "db:migrate": "node scripts/db-migrate.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

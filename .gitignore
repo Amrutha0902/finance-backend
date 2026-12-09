@@ -2,5 +2,8 @@ node_modules/
 *.db
 *.db-shm
 *.db-wal
+*.db.pre-restore-*
 .env
 coverage/
+backups/
+.tmp/
