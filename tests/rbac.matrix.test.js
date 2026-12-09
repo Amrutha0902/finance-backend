@@ -38,6 +38,7 @@ const MATRIX = {
   "GET /api/records": ALL,
   "GET /api/records/:id": ALL,
   "GET /api/records/:id/history": INSIGHTS,
+  "GET /api/records/export": INSIGHTS,
   "POST /api/records": ADMIN,
   "PUT /api/records/:id": ADMIN,
   "DELETE /api/records/:id": ADMIN,
@@ -47,6 +48,16 @@ const MATRIX = {
   "GET /api/dashboard/categories": INSIGHTS,
   "GET /api/dashboard/trends/monthly": INSIGHTS,
   "GET /api/dashboard/trends/weekly": INSIGHTS,
+
+  "GET /api/budgets/status": INSIGHTS,
+  "GET /api/budgets": INSIGHTS,
+  "GET /api/budgets/:id": INSIGHTS,
+  "POST /api/budgets": ADMIN,
+  "PUT /api/budgets/:id": ADMIN,
+  "DELETE /api/budgets/:id": ADMIN,
+
+  "GET /api/admin/audit": ADMIN,
+  "GET /api/admin/metrics": ADMIN,
 };
 
 function implementedRoutes() {

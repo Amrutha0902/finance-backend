@@ -7,6 +7,8 @@ const mounts = {
   "/users":     require("./user.routes"),
   "/records":   require("./record.routes"),
   "/dashboard": require("./dashboard.routes"),
+  "/budgets":   require("./budget.routes"),
+  "/admin":     require("./admin.routes"),
 };
 
 for (const [path, subRouter] of Object.entries(mounts)) {

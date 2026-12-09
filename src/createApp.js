@@ -6,10 +6,11 @@ const swaggerSpec         = require("./config/swagger");
 const { getDb }           = require("./config/database");
 const { migrationStatus } = require("./db/migrator");
 const logger              = require("./utils/logger");
+const metrics             = require("./utils/metrics");
 const routes              = require("./routes");
 const { requestContext }  = require("./middlewares/requestContext.middleware");
 const { requestLogger }   = require("./middlewares/requestLogger.middleware");
-const { apiSecurityHeaders, docsSecurityHeaders } = require("./middlewares/securityHeaders.middleware");
+const { apiSecurityHeaders, docsSecurityHeaders, noStore } = require("./middlewares/securityHeaders.middleware");
 const { notFound, globalErrorHandler } = require("./middlewares/error.middleware");
 const { apiLimiter, createRateLimiters } = require("./middlewares/rateLimiter.middleware");
 
@@ -80,8 +81,11 @@ function createApp({ config = getConfig() } = {}) {
     }
   });
 
+  app.use("/api", noStore);
   app.use("/api", apiLimiter);
   app.use("/api", routes);
+
+  metrics.setRouteTemplates(routeTemplates(app));
 
   app.use(notFound);
   app.use(globalErrorHandler);
@@ -89,4 +93,20 @@ function createApp({ config = getConfig() } = {}) {
   return app;
 }
 
-module.exports = { createApp };
+/** Every concrete route as { method, template }, e.g. { "GET", "/api/records/:id" }. */
+function routeTemplates(app) {
+  const list = [];
+  const add = (prefix, stack) => {
+    for (const layer of stack) {
+      if (!layer.route) continue;
+      for (const method of Object.keys(layer.route.methods)) {
+        list.push({ method: method.toUpperCase(), template: `${prefix}${layer.route.path}`.replace(/(.)\/$/, "$1") });
+      }
+    }
+  };
+  add("", app._router.stack);
+  for (const [mount, router] of Object.entries(routes.mounts)) add(`/api${mount}`, router.stack);
+  return list;
+}
+
+module.exports = { createApp, routeTemplates };

@@ -126,6 +126,10 @@ const weeklyQuerySchema = z
   });
 
 module.exports = {
+  amountSchema,
+  categorySchema,
+  dateSchema,
+  yearSchema,
   createRecordSchema,
   updateRecordSchema,
   recordQuerySchema,

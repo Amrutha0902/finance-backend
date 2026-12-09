@@ -8,11 +8,14 @@ const {
   createRecordSchema,
   updateRecordSchema,
   recordQuerySchema,
+  exportQuerySchema,
 } = require("../validators/record.validator");
 
 router.use(authenticate);
 
 router.get("/", can("READ_RECORDS"), validateQuery(recordQuerySchema), controller.listRecords);
+// Declared before "/:id" so "export" is never read as a record ID.
+router.get("/export", can("EXPORT_RECORDS"), validateQuery(exportQuerySchema), controller.exportRecords);
 router.get("/:id", can("READ_RECORDS"), controller.getRecordById);
 router.get("/:id/history", can("VIEW_RECORD_HISTORY"), controller.getRecordHistory);
 router.post("/", can("CREATE_RECORD"), validate(createRecordSchema), controller.createRecord);

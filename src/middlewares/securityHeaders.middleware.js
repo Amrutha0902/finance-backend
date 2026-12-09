@@ -41,4 +41,13 @@ const docsSecurityHeaders = helmet({
   referrerPolicy: { policy: "no-referrer" },
 });
 
-module.exports = { apiSecurityHeaders, docsSecurityHeaders };
+/**
+ * Financial data must not be stored by browsers or shared caches.
+ */
+function noStore(req, res, next) {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Pragma", "no-cache");
+  next();
+}
+
+module.exports = { apiSecurityHeaders, docsSecurityHeaders, noStore };

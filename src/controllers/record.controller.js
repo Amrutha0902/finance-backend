@@ -1,6 +1,38 @@
 const recordService = require("../services/record.service");
 const idempotency = require("../services/idempotency.service");
 const { success, paginated, error } = require("../utils/response");
+const { csvField, csvRow } = require("../utils/csv");
+const { formatMinor } = require("../utils/money");
+const { recordAudit } = require("../services/audit.service");
+
+const EXPORT_COLUMNS = ["id", "date", "type", "category", "amount", "amount_minor", "currency", "notes", "created_by", "created_at", "updated_at"];
+
+/**
+ * Streams active records matching the filters as CSV, oldest first. Amounts are
+ * exact decimal strings formatted from minor units. Text fields are protected
+ * against spreadsheet formula injection. The export itself is audited.
+ */
+function exportRecords(req, res, next) {
+  try {
+    res.status(200);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="finledger-records-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.write(csvRow(EXPORT_COLUMNS.map((c) => csvField(c))));
+    let rows = 0;
+    for (const r of recordService.iterateRecords(req.query)) {
+      res.write(csvRow([
+        csvField(r.id), csvField(r.date), csvField(r.type), csvField(r.category, { text: true }),
+        csvField(formatMinor(r.amount_minor)), csvField(r.amount_minor), csvField(r.currency),
+        csvField(r.notes, { text: true }), csvField(r.created_by), csvField(r.created_at), csvField(r.updated_at),
+      ]));
+      rows++;
+    }
+    recordAudit({ action: "records.export", entityType: "financial_records", details: { filters: req.query, rows } });
+    res.end();
+  } catch (err) {
+    next(err);
+  }
+}
 
 function listRecords(req, res, next) {
   try {
@@ -65,4 +97,4 @@ function deleteRecord(req, res, next) {
   }
 }
 
-module.exports = { listRecords, getRecordById, getRecordHistory, createRecord, updateRecord, deleteRecord };
+module.exports = { exportRecords, listRecords, getRecordById, getRecordHistory, createRecord, updateRecord, deleteRecord };
