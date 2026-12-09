@@ -50,32 +50,139 @@ describe("online backup", () => {
   it("completes a consistent snapshot while another process keeps writing", async () => {
     const file = fresh("busy");
     seededDb(file, 2000).close();
-    // A separate process inserts rows continuously for ~2 seconds.
+
     const writer = spawn(process.execPath, ["-e", `
       const db = new (require("better-sqlite3"))(process.env.F);
       db.pragma("busy_timeout = 5000");
+
       const ins = db.prepare("INSERT INTO financial_records (id, amount_minor, currency, type, category, date, created_by) VALUES (?, 1, 'USD', 'expense', 'Live', '2024-02-01', 'admin')");
-      const end = Date.now() + 2000; let i = 0;
-      console.log("started");
-      while (Date.now() < end) ins.run("live-" + i++);
-      console.log(i);`], { cwd: ROOT, env: { ...process.env, F: file } });
+
+      let i = 0;
+
+      ins.run("live-" + i++);
+      process.stdout.write("started\\n");
+
+      const end = Date.now() + 2000;
+
+      while (Date.now() < end) {
+        ins.run("live-" + i++);
+      }
+
+      db.close();
+      process.stdout.write(JSON.stringify({ total: i }) + "\\n");
+    `], {
+      cwd: ROOT,
+      env: { ...process.env, F: file, FORCE_COLOR: "0" }
+    });
+
     let out = "";
     let errOut = "";
-    writer.stderr.on("data", (d) => (errOut += d));
-    await new Promise((resolve) => writer.stdout.on("data", (d) => { out += d; if (out.includes("started")) resolve(); }));
-    await new Promise((r) => setTimeout(r, 300));
+    let readyTimer;
 
-    const db = new Database(file);
-    db.pragma("busy_timeout = 5000");
-    const { file: backup, manifest } = await createBackup(db, path.join(tmp, "b2"));
-    db.close();
-    await new Promise((r) => writer.on("close", r));
+    const completion = new Promise((resolve) => {
+      writer.once("error", (error) => resolve({ error }));
+      writer.once("close", (code, signal) => resolve({ code, signal }));
+    });
 
-    const total = Number(out.trim().split(/\s+/).pop());
-    assert.equal(errOut, "", "writer process reported no errors");
-    assert.ok(total > 0, "writer made progress during the backup");
-    assert.deepEqual(verifyBackup(backup).counts, manifest.counts);
-    assert.ok(manifest.counts.financial_records >= 2000 && manifest.counts.financial_records <= 2000 + total);
+    writer.stderr.on("data", (d) => {
+      errOut += d.toString();
+    });
+
+    const ready = new Promise((resolve, reject) => {
+      readyTimer = setTimeout(() => {
+        reject(new Error("Writer readiness timeout"));
+      }, 10000);
+
+      writer.stdout.on("data", (d) => {
+        out += d.toString();
+
+        if (out.includes("started\n")) {
+          clearTimeout(readyTimer);
+          resolve();
+        }
+      });
+    });
+
+    try {
+      await Promise.race([
+        ready,
+        completion.then((result) => {
+          throw new Error("Writer exited before readiness: " +
+            JSON.stringify(result));
+        })
+      ]);
+
+      const db = new Database(file);
+
+      let backup;
+      let manifest;
+
+      try {
+        db.pragma("busy_timeout = 5000");
+
+        ({ file: backup, manifest } = await createBackup(
+          db, path.join(tmp, "b2")
+        ));
+      } finally {
+        db.close();
+      }
+
+      const result = await completion;
+
+      assert.equal(result.error, undefined);
+      assert.equal(result.code, 0, errOut);
+      assert.equal(result.signal, null);
+      assert.equal(errOut, "");
+
+      const lines = out.trim().split(/\r?\n/);
+      const { total } = JSON.parse(lines[lines.length - 1]);
+
+      assert.ok(Number.isSafeInteger(total));
+      assert.ok(total > 0, "writer committed records");
+
+      const sourceDb = new Database(file, { readonly: true });
+
+      try {
+        const live = sourceDb.prepare(
+          "SELECT COUNT(*) AS n FROM financial_records WHERE category = 'Live'"
+        ).get().n;
+
+        assert.equal(live, total);
+        assert.equal(count(sourceDb), 2000 + total);
+      } finally {
+        sourceDb.close();
+      }
+
+      assert.deepEqual(
+        verifyBackup(backup).counts,
+        manifest.counts
+      );
+
+      assert.ok(manifest.counts.financial_records > 2000);
+      assert.ok(manifest.counts.financial_records <= 2000 + total);
+
+      const snapshot = new Database(backup, { readonly: true });
+
+      try {
+        const live = snapshot.prepare(
+          "SELECT COUNT(*) AS n FROM financial_records WHERE category = 'Live'"
+        ).get().n;
+
+        assert.equal(count(snapshot), 2000 + live);
+        assert.equal(count(snapshot), manifest.counts.financial_records);
+        assert.ok(live > 0 && live <= total);
+      } finally {
+        snapshot.close();
+      }
+    } finally {
+      clearTimeout(readyTimer);
+
+      if (writer.exitCode === null && writer.signalCode === null) {
+        writer.kill();
+      }
+
+      await completion;
+    }
   });
 
   it("detects a tampered backup by checksum", async () => {
