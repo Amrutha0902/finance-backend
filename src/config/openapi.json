@@ -3,7 +3,7 @@
   "info": {
     "title": "FinLedger API",
     "version": "2.0.0",
-    "description": "\nA REST API for a finance dashboard system.\n\n## Roles & Permissions\n| Role    | Records      | Dashboard Summary | Insights (trends/categories) | User Management |\n|---------|-------------|-------------------|------------------------------|-----------------|\n| Admin   | Full CRUD   | ✅                | ✅                           | ✅              |\n| Analyst | Read only   | ✅                | ✅                           | ❌              |\n| Viewer  | Read only   | ✅                | ❌                           | ❌              |\n\n## Authentication\nAll protected routes require a **Bearer token** in the Authorization header.\n1. Log in via `POST /api/auth/login` (accounts are created by administrators or by redeeming an invitation)\n2. Copy the `token` from the response\n3. Click **Authorize** (top right), paste the token and click **Authorize**\n      \n## Rate limits\nAll /api routes are limited per client IP (default 300 requests / 15 min). Authentication endpoints have a stricter per-IP limit (default 20 / 15 min) and login additionally limits failed attempts per account (default 10 / 15 min). Exceeding a limit returns 429 with a Retry-After header.\n",
+    "description": "\nA REST API for a finance dashboard system.\n\n## Roles & Permissions\n| Role    | Records      | Dashboard Summary | Insights (trends/categories) | User Management |\n|---------|-------------|-------------------|------------------------------|-----------------|\n| Admin   | Full CRUD   | ✅                | ✅                           | ✅              |\n| Analyst | Read only   | ✅                | ✅                           | ❌              |\n| Viewer  | Read only   | ✅                | ❌                           | ❌              |\n\n## Authentication\nAll protected routes require a **Bearer token** in the Authorization header.\n1. Log in via `POST /api/auth/login` (accounts are created by administrators or by redeeming an invitation)\n2. Copy the `token` from the response\n3. Click **Authorize** (top right), paste the token and click **Authorize**\n      \n## Rate limits\nAll /api routes are limited per client IP (default 300 requests / 15 min). Authentication endpoints have a stricter per-IP limit (default 20 / 15 min) and login additionally limits failed attempts per account (default 10 / 15 min). Exceeding a limit returns 429 with a Retry-After header.\n\n## Money\nAmounts are stored as exact integer minor units in a single ledger currency (LEDGER_CURRENCY, 2 decimal places). Responses carry both `amount` (major units, for compatibility) and `amount_minor` (exact). Inputs with more than 2 decimals are rejected, never rounded.\n",
     "contact": {
       "name": "Finance Backend"
     }
@@ -189,7 +189,8 @@
           },
           "amount": {
             "type": "number",
-            "example": 5000
+            "example": 5000,
+            "description": "Major units (compatibility). Exact value: amount_minor."
           },
           "type": {
             "type": "string",
@@ -230,6 +231,23 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "description": "Exact amount in minor units (hundredths), e.g. 500000 = 5000.00"
+          },
+          "currency": {
+            "type": "string",
+            "example": "USD"
+          },
+          "version": {
+            "type": "integer",
+            "example": 1,
+            "description": "Incremented on every change; send it back on update for optimistic locking."
+          },
+          "updated_by": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -241,11 +259,21 @@
           "category",
           "date"
         ],
+        "additionalProperties": false,
         "properties": {
           "amount": {
-            "type": "number",
-            "example": 5000,
-            "minimum": 0.01
+            "oneOf": [
+              {
+                "type": "number",
+                "example": 1234.5
+              },
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,8})(\\.\\d{1,2})?$",
+                "example": "1234.50"
+              }
+            ],
+            "description": "Positive amount with at most 2 decimal places (max 999999999.99), as a JSON number or decimal string. Values with more decimals are rejected, never rounded. Stored exactly as integer minor units."
           },
           "type": {
             "type": "string",
@@ -256,28 +284,40 @@
           },
           "category": {
             "type": "string",
-            "example": "Salary",
-            "maxLength": 100
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Salary"
           },
           "date": {
             "type": "string",
             "format": "date",
-            "example": "2024-03-01"
+            "example": "2024-02-29",
+            "description": "Real calendar date (YYYY-MM-DD, leap years respected) between 1900-01-01 and 2100-12-31."
           },
           "notes": {
             "type": "string",
-            "example": "March salary payment",
             "maxLength": 500
           }
         }
       },
       "UpdateRecordRequest": {
         "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
         "properties": {
           "amount": {
-            "type": "number",
-            "example": 5500,
-            "minimum": 0.01
+            "oneOf": [
+              {
+                "type": "number",
+                "example": 1234.5
+              },
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,8})(\\.\\d{1,2})?$",
+                "example": "1234.50"
+              }
+            ],
+            "description": "Positive amount with at most 2 decimal places (max 999999999.99), as a JSON number or decimal string. Values with more decimals are rejected, never rounded. Stored exactly as integer minor units."
           },
           "type": {
             "type": "string",
@@ -288,16 +328,24 @@
           },
           "category": {
             "type": "string",
-            "example": "Salary - Adjusted"
+            "minLength": 1,
+            "maxLength": 100
           },
           "date": {
             "type": "string",
             "format": "date",
-            "example": "2024-03-01"
+            "example": "2024-02-29",
+            "description": "Real calendar date (YYYY-MM-DD, leap years respected) between 1900-01-01 and 2100-12-31."
           },
           "notes": {
             "type": "string",
-            "example": "Updated after correction"
+            "maxLength": 500,
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional optimistic-locking guard: 409 if the record has changed since this version."
           }
         }
       },
@@ -319,6 +367,22 @@
           "total_records": {
             "type": "integer",
             "example": 24
+          },
+          "currency": {
+            "type": "string",
+            "example": "USD"
+          },
+          "total_income_minor": {
+            "type": "integer",
+            "description": "Exact total income in minor units"
+          },
+          "total_expenses_minor": {
+            "type": "integer",
+            "description": "Exact total expenses in minor units"
+          },
+          "net_balance_minor": {
+            "type": "integer",
+            "description": "Exact net balance in minor units"
           }
         }
       },
@@ -340,6 +404,14 @@
           "total_transactions": {
             "type": "integer",
             "example": 2
+          },
+          "income_minor": {
+            "type": "integer",
+            "description": "Exact income"
+          },
+          "expense_minor": {
+            "type": "integer",
+            "description": "Exact expense"
           }
         }
       },
@@ -365,6 +437,21 @@
           "net": {
             "type": "number",
             "example": 3800
+          },
+          "year": {
+            "type": "integer"
+          },
+          "income_minor": {
+            "type": "integer",
+            "description": "Exact income"
+          },
+          "expenses_minor": {
+            "type": "integer",
+            "description": "Exact expenses"
+          },
+          "net_minor": {
+            "type": "integer",
+            "description": "Exact net"
           }
         }
       },
@@ -386,6 +473,18 @@
           "net": {
             "type": "number",
             "example": 1500
+          },
+          "income_minor": {
+            "type": "integer",
+            "description": "Exact income"
+          },
+          "expenses_minor": {
+            "type": "integer",
+            "description": "Exact expenses"
+          },
+          "net_minor": {
+            "type": "integer",
+            "description": "Exact net"
           }
         }
       },
@@ -580,6 +679,47 @@
           "expires_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "RecordHistoryEntry": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "migrate",
+              "create",
+              "update",
+              "delete"
+            ]
+          },
+          "changed_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "changed_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "changed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "request_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "before": {
+            "type": "object",
+            "nullable": true
+          },
+          "after": {
+            "type": "object",
+            "nullable": true
           }
         }
       }
@@ -965,6 +1105,8 @@
             "name": "page",
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
               "default": 1
             }
           },
@@ -973,9 +1115,10 @@
             "name": "limit",
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
               "default": 10
-            },
-            "description": "Max 100"
+            }
           },
           {
             "in": "query",
@@ -986,24 +1129,25 @@
                 "income",
                 "expense"
               ]
-            },
-            "description": "Filter by transaction type"
+            }
           },
           {
             "in": "query",
             "name": "category",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 100
             },
-            "description": "Partial match on category name"
+            "description": "Contains-match on category (wildcards are literal)"
           },
           {
             "in": "query",
             "name": "search",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 100
             },
-            "description": "Free-text search in category and notes"
+            "description": "Contains-match on category or notes"
           },
           {
             "in": "query",
@@ -1011,8 +1155,7 @@
             "schema": {
               "type": "string",
               "format": "date"
-            },
-            "description": "Filter records from this date (YYYY-MM-DD inclusive)"
+            }
           },
           {
             "in": "query",
@@ -1021,7 +1164,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Filter records up to this date (YYYY-MM-DD inclusive)"
+            "description": "Must not be before startDate"
           },
           {
             "in": "query",
@@ -1046,7 +1189,8 @@
                 "desc"
               ],
               "default": "desc"
-            }
+            },
+            "description": "Ties are broken by record ID, so pagination is deterministic."
           }
         ],
         "responses": {
@@ -1064,7 +1208,14 @@
             "description": "Unauthorized"
           },
           "422": {
-            "description": "Invalid query parameters"
+            "description": "Invalid query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
             "description": "Rate limit exceeded",
@@ -1164,7 +1315,19 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{8,128}$"
+            },
+            "description": "Retrying with the same key and body returns the original 201 response (header Idempotent-Replayed: true) instead of creating a duplicate. Reusing a key with a different body returns 422. Keys expire after 24 hours."
+          }
+        ]
       }
     },
     "/api/records/{id}": {
@@ -1271,6 +1434,16 @@
           },
           "404": {
             "description": "Record not found"
+          },
+          "409": {
+            "description": "Version conflict (record changed since the supplied version)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation error"
@@ -1386,6 +1559,16 @@
           "401": {
             "description": "Unauthorized"
           },
+          "422": {
+            "description": "Invalid or unknown query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limit exceeded",
             "headers": {
@@ -1425,9 +1608,10 @@
             "name": "limit",
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
               "default": 10
-            },
-            "description": "Number of records to return (max 50)"
+            }
           }
         ],
         "responses": {
@@ -1443,6 +1627,16 @@
           },
           "401": {
             "description": "Unauthorized"
+          },
+          "422": {
+            "description": "Invalid or unknown query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
             "description": "Rate limit exceeded",
@@ -1506,6 +1700,16 @@
           "403": {
             "description": "Forbidden — Viewer role cannot access insights"
           },
+          "422": {
+            "description": "Invalid or unknown query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limit exceeded",
             "headers": {
@@ -1545,9 +1749,10 @@
             "name": "year",
             "schema": {
               "type": "integer",
-              "example": 2024
+              "minimum": 1900,
+              "maximum": 2100
             },
-            "description": "Year to analyse (defaults to current year)"
+            "description": "Defaults to the current UTC year"
           }
         ],
         "responses": {
@@ -1578,6 +1783,16 @@
           },
           "403": {
             "description": "Forbidden — Viewer role cannot access insights"
+          },
+          "422": {
+            "description": "Invalid or unknown query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
             "description": "Rate limit exceeded",
@@ -1641,6 +1856,16 @@
           "403": {
             "description": "Forbidden"
           },
+          "422": {
+            "description": "Invalid or unknown query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limit exceeded",
             "headers": {
@@ -1659,7 +1884,28 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "schema": {
+              "type": "integer",
+              "minimum": 1900,
+              "maximum": 2100
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "description": "Supply with year; defaults to the current UTC month"
+          }
+        ]
       }
     },
     "/api/auth/register": {
@@ -2526,6 +2772,84 @@
                   "type": "integer"
                 },
                 "description": "Seconds until the limit resets"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/records/{id}/history": {
+      "get": {
+        "summary": "Change history of a record (Admin, Analyst)",
+        "tags": [
+          "Records"
+        ],
+        "description": "Append-only history: one entry per version with before/after snapshots, actor and request ID. Available for deleted records too.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "History entries ordered by version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
               }
             },
             "content": {

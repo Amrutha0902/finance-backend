@@ -37,6 +37,7 @@ const MATRIX = {
 
   "GET /api/records": ALL,
   "GET /api/records/:id": ALL,
+  "GET /api/records/:id/history": INSIGHTS,
   "POST /api/records": ADMIN,
   "PUT /api/records/:id": ADMIN,
   "DELETE /api/records/:id": ADMIN,

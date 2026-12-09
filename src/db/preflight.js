@@ -5,6 +5,7 @@
  */
 const { migrationStatus } = require("./migrator");
 const { findAccountsWithDefaultCredentials } = require("../services/startupChecks.service");
+const { findLegacyRecordProblems } = require("./migrations/003_money_minor_units");
 
 function tableExists(db, name) {
   return Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
@@ -39,6 +40,19 @@ async function runPreflight(db) {
     const defaults = await findAccountsWithDefaultCredentials(db);
     for (const d of defaults) {
       warnings.push({ check: "default_credentials", message: `Active ${d.role} account ${d.email} accepts the formerly published default password`, userId: d.id });
+    }
+  }
+
+  if (tableExists(db, "financial_records")) {
+    for (const p of findLegacyRecordProblems(db)) {
+      blocking.push({ check: "financial_records", message: `Record ${p.id}: ${p.field} ${p.reason}`, recordId: p.id, field: p.field, value: p.value });
+    }
+    const columns = db.prepare("PRAGMA table_info(financial_records)").all().map((c) => c.name);
+    if (columns.includes("currency")) {
+      const currencies = db.prepare("SELECT DISTINCT currency FROM financial_records").all().map((r) => r.currency);
+      if (currencies.length > 1) {
+        blocking.push({ check: "currency", message: `Records use several currencies (${currencies.join(", ")}); totals would mix them.` });
+      }
     }
   }
 

@@ -56,10 +56,12 @@ function createTestRecord(db, userId, overrides = {}) {
   };
   const record = { ...defaults, ...overrides };
 
+  // `amount` is given in major units for readability and stored as exact minor units.
+  const amountMinor = record.amount_minor ?? Math.round(record.amount * 100);
   db.prepare(`
-    INSERT INTO financial_records (id, amount, type, category, date, notes, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(record.id, record.amount, record.type, record.category, record.date, record.notes, record.created_by);
+    INSERT INTO financial_records (id, amount_minor, currency, type, category, date, notes, created_by)
+    VALUES (?, ?, 'USD', ?, ?, ?, ?, ?)
+  `).run(record.id, amountMinor, record.type, record.category, record.date, record.notes, record.created_by);
 
   return record;
 }

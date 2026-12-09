@@ -25,13 +25,33 @@ async function checkDefaultCredentials(config) {
   logger.warn("accounts accept published default passwords", { accounts: detail, remedy });
 }
 
+/**
+ * The ledger is single-currency: refuse to start if stored records use a
+ * currency other than LEDGER_CURRENCY (totals would silently mix currencies).
+ */
+function checkLedgerCurrency(config) {
+  const { getDb } = require("./config/database");
+  const others = getDb()
+    .prepare("SELECT DISTINCT currency FROM financial_records WHERE currency <> ?")
+    .all(config.currency)
+    .map((r) => r.currency);
+  if (others.length) {
+    throw new Error(
+      `Stored records use ${others.join(", ")} but LEDGER_CURRENCY is ${config.currency}. ` +
+        "Changing the ledger currency is not supported; restore the original LEDGER_CURRENCY."
+    );
+  }
+}
+
 function runCleanup() {
   try {
     const { purgeSessions } = require("./services/session.service");
     const { purgeAccountTokens } = require("./services/accountToken.service");
+    const { purgeIdempotencyKeys } = require("./services/idempotency.service");
     const sessions = purgeSessions();
     const tokens = purgeAccountTokens();
-    if (sessions || tokens) logger.info("expired credentials purged", { sessions, tokens });
+    const idempotencyKeys = purgeIdempotencyKeys();
+    if (sessions || tokens || idempotencyKeys) logger.info("expired entries purged", { sessions, tokens, idempotencyKeys });
   } catch (err) {
     logger.error("cleanup job failed", { err });
   }
@@ -44,6 +64,7 @@ async function start() {
   const applied = initializeSchema();
   if (applied.length) logger.info("database migrations applied", { migrations: applied });
 
+  checkLedgerCurrency(config);
   await checkDefaultCredentials(config);
   runCleanup();
   const cleanupTimer = setInterval(runCleanup, CLEANUP_INTERVAL_MS);

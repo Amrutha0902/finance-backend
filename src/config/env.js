@@ -11,6 +11,11 @@ const net = require("node:net");
 const NODE_ENVS = ["development", "test", "production"];
 const LOG_LEVELS = ["silent", "error", "warn", "info", "debug"];
 const PROXY_KEYWORDS = ["loopback", "linklocal", "uniquelocal"];
+// ISO 4217 currencies whose minor unit is not 1/100 (amounts are stored in hundredths).
+const NON_TWO_DECIMAL_CURRENCIES = new Set([
+  "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "UYI", "VND", "VUV", "XAF", "XOF", "XPF",
+  "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND", "CLF", "UYW",
+]);
 
 class ConfigError extends Error {
   constructor(message) {
@@ -122,6 +127,11 @@ function loadConfig(env = process.env) {
   const currency = env.LEDGER_CURRENCY || "USD";
   if (!/^[A-Z]{3}$/.test(currency)) {
     throw new ConfigError("LEDGER_CURRENCY must be a three-letter ISO 4217 code.");
+  }
+  if (NON_TWO_DECIMAL_CURRENCIES.has(currency)) {
+    throw new ConfigError(
+      `LEDGER_CURRENCY ${currency} does not use two decimal places; this ledger stores amounts in hundredths.`
+    );
   }
 
   return Object.freeze({

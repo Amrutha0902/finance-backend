@@ -17,7 +17,7 @@ const DEMO_USERS = [
   { name: "Demo Viewer",  email: "demo-viewer@finledger.test",  role: "viewer" },
 ];
 
-// [amount, type, category, date, notes]
+// [amount in whole currency units, type, category, date, notes]
 const DEMO_RECORDS = [
   [5000, "income", "Salary", "2024-01-05", "January salary"],
   [1200, "expense", "Rent", "2024-01-07", "Monthly rent"],
@@ -77,11 +77,11 @@ async function seedDemoData({ password }) {
 
     let recordsCreated = 0;
     const insert = db.prepare(`
-      INSERT OR IGNORE INTO financial_records (id, amount, type, category, date, notes, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT OR IGNORE INTO financial_records (id, amount_minor, currency, type, category, date, notes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
     DEMO_RECORDS.forEach(([amount, type, category, date, notes], i) => {
-      recordsCreated += insert.run(demoRecordId(i), amount, type, category, date, notes, ids.admin).changes;
+      recordsCreated += insert.run(demoRecordId(i), amount * 100, getConfig().currency, type, category, date, notes, ids.admin).changes;
     });
 
     return { usersCreated, recordsCreated };

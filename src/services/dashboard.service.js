@@ -1,156 +1,162 @@
 const { getDb } = require("../config/database");
+const { getConfig } = require("../config/env");
+const { toSafeMinor, minorToMajorNumber } = require("../utils/money");
+const { presentRecord } = require("./record.service");
 
 /**
- * Returns top-level financial summary.
+ * All aggregates are computed by SQLite over INTEGER minor units (exact;
+ * SQLite raises an error rather than wrapping on 64-bit overflow) and read
+ * back as BigInt, then converted only if exactly representable in JSON.
  */
-function getSummary() {
-  const db = getDb();
+function money(minor) {
+  const safe = toSafeMinor(minor);
+  return { major: minorToMajorNumber(safe), minor: safe };
+}
 
-  const row = db
+function getSummary() {
+  const row = getDb()
     .prepare(`
       SELECT
-        COALESCE(SUM(CASE WHEN type = 'income'  THEN amount ELSE 0 END), 0) AS total_income,
-        COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS total_expenses,
+        COALESCE(SUM(CASE WHEN type = 'income'  THEN amount_minor ELSE 0 END), 0) AS income,
+        COALESCE(SUM(CASE WHEN type = 'expense' THEN amount_minor ELSE 0 END), 0) AS expenses,
         COUNT(*) AS total_records
       FROM financial_records
       WHERE deleted_at IS NULL
     `)
+    .safeIntegers(true)
     .get();
 
+  const income = money(row.income);
+  const expenses = money(row.expenses);
+  const net = money(BigInt(row.income) - BigInt(row.expenses));
   return {
-    total_income:   row.total_income,
-    total_expenses: row.total_expenses,
-    net_balance:    row.total_income - row.total_expenses,
-    total_records:  row.total_records,
+    currency: getConfig().currency,
+    total_income: income.major,
+    total_expenses: expenses.major,
+    net_balance: net.major,
+    total_income_minor: income.minor,
+    total_expenses_minor: expenses.minor,
+    net_balance_minor: net.minor,
+    total_records: toSafeMinor(row.total_records),
   };
 }
 
 /**
- * Returns income and expense totals per category.
+ * Income and expense per category. Uses a Map, so category names such as
+ * "__proto__" or "constructor" are ordinary keys. Sorted by total volume
+ * (descending), then category name, so the order is deterministic.
  */
 function getCategoryBreakdown() {
-  const db = getDb();
-
-  const rows = db
+  const rows = getDb()
     .prepare(`
-      SELECT
-        category,
-        type,
-        COALESCE(SUM(amount), 0) AS total,
-        COUNT(*)                 AS count
+      SELECT category, type, SUM(amount_minor) AS total, COUNT(*) AS count
       FROM financial_records
       WHERE deleted_at IS NULL
       GROUP BY category, type
-      ORDER BY total DESC
     `)
+    .safeIntegers(true)
     .all();
 
-  // Group by category for a cleaner response
-  const map = {};
+  const map = new Map();
   for (const row of rows) {
-    if (!map[row.category]) {
-      map[row.category] = { category: row.category, income: 0, expense: 0, total_transactions: 0 };
-    }
-    map[row.category][row.type] += row.total;
-    map[row.category].total_transactions += row.count;
+    if (!map.has(row.category)) map.set(row.category, { income: 0n, expense: 0n, count: 0n });
+    const entry = map.get(row.category);
+    entry[row.type] += BigInt(row.total);
+    entry.count += BigInt(row.count);
   }
 
-  return Object.values(map).sort((a, b) => (b.income + b.expense) - (a.income + a.expense));
+  return [...map.entries()]
+    .map(([category, e]) => ({ category, ...e, volume: e.income + e.expense }))
+    .sort((a, b) => (a.volume === b.volume ? (a.category < b.category ? -1 : a.category > b.category ? 1 : 0) : a.volume > b.volume ? -1 : 1))
+    .map((e) => {
+      const income = money(e.income);
+      const expense = money(e.expense);
+      return {
+        category: e.category,
+        income: income.major,
+        expense: expense.major,
+        income_minor: income.minor,
+        expense_minor: expense.minor,
+        total_transactions: toSafeMinor(e.count),
+      };
+    });
 }
 
-/**
- * Returns monthly income/expense totals for the given year (default: current year).
- */
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+function trendRow(income, expenses) {
+  const i = money(income);
+  const e = money(expenses);
+  const n = money(BigInt(income) - BigInt(expenses));
+  return {
+    income: i.major, expenses: e.major, net: n.major,
+    income_minor: i.minor, expenses_minor: e.minor, net_minor: n.minor,
+  };
+}
+
+/** Monthly totals for a year (default: current UTC year); all 12 months are returned. */
 function getMonthlyTrends(year) {
-  const db           = getDb();
-  const targetYear   = year || new Date().getFullYear();
-
-  const rows = db
+  const targetYear = year || new Date().getUTCFullYear();
+  const rows = getDb()
     .prepare(`
-      SELECT
-        strftime('%m', date)                                               AS month,
-        COALESCE(SUM(CASE WHEN type = 'income'  THEN amount ELSE 0 END), 0) AS income,
-        COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS expenses
+      SELECT substr(date, 6, 2) AS month,
+             COALESCE(SUM(CASE WHEN type = 'income'  THEN amount_minor ELSE 0 END), 0) AS income,
+             COALESCE(SUM(CASE WHEN type = 'expense' THEN amount_minor ELSE 0 END), 0) AS expenses
       FROM financial_records
-      WHERE deleted_at IS NULL
-        AND strftime('%Y', date) = ?
+      WHERE deleted_at IS NULL AND date BETWEEN ? AND ?
       GROUP BY month
-      ORDER BY month ASC
     `)
-    .all(String(targetYear));
+    .safeIntegers(true)
+    .all(`${targetYear}-01-01`, `${targetYear}-12-31`);
 
-  // Fill in all 12 months even if no data
-  const MONTHS = [
-    "January","February","March","April","May","June",
-    "July","August","September","October","November","December",
-  ];
-
+  const byMonth = new Map(rows.map((r) => [r.month, r]));
   return MONTHS.map((name, i) => {
-    const mm  = String(i + 1).padStart(2, "0");
-    const row = rows.find((r) => r.month === mm);
-    return {
-      month:       name,
-      month_num:   mm,
-      income:   row ? row.income   : 0,
-      expenses: row ? row.expenses : 0,
-      net:      row ? row.income - row.expenses : 0,
-    };
+    const mm = String(i + 1).padStart(2, "0");
+    const row = byMonth.get(mm);
+    return { month: name, month_num: mm, year: targetYear, ...trendRow(row ? row.income : 0n, row ? row.expenses : 0n) };
   });
 }
 
 /**
- * Returns weekly income/expense totals for the current month.
+ * Weekly totals within one month (default: current UTC month).
+ * Week 1 = days 1-7, week 2 = days 8-14, ..., week 5 = days 29-31.
  */
-function getWeeklyTrends() {
-  const db    = getDb();
-  const now   = new Date();
-  const year  = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-
-  const rows = db
+function getWeeklyTrends({ year, month } = {}) {
+  const now = new Date();
+  const y = year || now.getUTCFullYear();
+  const m = String(month || now.getUTCMonth() + 1).padStart(2, "0");
+  const rows = getDb()
     .prepare(`
-      SELECT
-        CAST((CAST(strftime('%d', date) AS INTEGER) - 1) / 7 + 1 AS TEXT) AS week,
-        COALESCE(SUM(CASE WHEN type = 'income'  THEN amount ELSE 0 END), 0) AS income,
-        COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS expenses
+      SELECT (CAST(substr(date, 9, 2) AS INTEGER) - 1) / 7 + 1 AS week,
+             COALESCE(SUM(CASE WHEN type = 'income'  THEN amount_minor ELSE 0 END), 0) AS income,
+             COALESCE(SUM(CASE WHEN type = 'expense' THEN amount_minor ELSE 0 END), 0) AS expenses
       FROM financial_records
-      WHERE deleted_at IS NULL
-        AND strftime('%Y-%m', date) = ?
+      WHERE deleted_at IS NULL AND date BETWEEN ? AND ?
       GROUP BY week
       ORDER BY week ASC
     `)
-    .all(`${year}-${month}`);
+    .safeIntegers(true)
+    .all(`${y}-${m}-01`, `${y}-${m}-31`);
 
-  return rows.map((r) => ({
-    week:     `Week ${r.week}`,
-    income:   r.income,
-    expenses: r.expenses,
-    net:      r.income - r.expenses,
-  }));
+  return rows.map((r) => ({ week: `Week ${r.week}`, ...trendRow(r.income, r.expenses) }));
 }
 
-/**
- * Returns the N most recent financial records.
- */
+/** The N most recently created active records (1-50), newest first, deterministic. */
 function getRecentActivity(limit = 10) {
-  const db = getDb();
-
-  return db
+  return getDb()
     .prepare(`
-      SELECT r.*, u.name as created_by_name
+      SELECT r.*, u.name AS created_by_name
       FROM financial_records r
       LEFT JOIN users u ON r.created_by = u.id
       WHERE r.deleted_at IS NULL
-      ORDER BY r.created_at DESC
+      ORDER BY r.created_at DESC, r.id DESC
       LIMIT ?
     `)
-    .all(Math.min(limit, 50));
+    .all(limit)
+    .map(presentRecord);
 }
 
-module.exports = {
-  getSummary,
-  getCategoryBreakdown,
-  getMonthlyTrends,
-  getWeeklyTrends,
-  getRecentActivity,
-};
+module.exports = { getSummary, getCategoryBreakdown, getMonthlyTrends, getWeeklyTrends, getRecentActivity };
