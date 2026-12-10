@@ -1,0 +1,43 @@
+# Render Blueprint for FinLedger with persistent storage (setup A in docs/DEPLOYMENT.md).
+#
+# Persistent disks require a paid instance type; Render's free tier erases the
+# filesystem on every restart. A disk also limits the service to one instance,
+# which is what SQLite needs anyway.
+#
+# This file only takes effect when you create a service from it
+# (Render dashboard → New → Blueprint). It does not change existing services.
+services:
+  - type: web
+    name: finledger-api
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    # Migrations run at startup; the server refuses to start on unsafe configuration.
+    startCommand: npm start
+    healthCheckPath: /ready
+    disk:
+      name: finledger-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: DB_PATH
+        value: /var/data/finledger.db
+      - key: BACKUP_DIR
+        value: /var/data/backups
+      # Render's proxy adds one X-Forwarded-For hop. Check after deploying (docs/DEPLOYMENT.md, step A5).
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: BCRYPT_COST
+        value: "12"
+      - key: LEDGER_CURRENCY
+        value: USD
+      - key: LOG_LEVEL
+        value: info
+      - key: API_DOCS_ENABLED
+        value: "true"
