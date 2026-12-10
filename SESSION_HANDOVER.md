@@ -11,7 +11,7 @@
 | Repository | `D:\FINANCE_FINAL_DEV` (remote `origin` = github.com/Amrutha0902/finance-backend) |
 | Branch | `feature/finance-security-reliability` (never commit to `main`) |
 | Last checkpoint commit | see `git log --oneline -1` |
-| Current phase | Phase 10 — Production deployment preparation |
+| Current phase | Phase 12 — Resume entry |
 | Next task | See "Next implementation task" below |
 
 ## Phase status
@@ -27,17 +27,15 @@
 | 7 | Advanced backend features | Completed (budgets, CSV export, audit API, metrics) |
 | 8 | Comprehensive automated testing | Completed (534 tests; 97.01% lines, 91.24% branches) |
 | 9 | Docker and CI/CD | Completed (image and workflow unverified until pushed) |
-| 10 | Production deployment preparation | In progress |
-| 11 | Documentation and portfolio | Pending |
+| 10 | Production deployment preparation | Completed (runbook, render.yaml; not executed on Render) |
+| 11 | Documentation and portfolio | Completed (README, SECURITY.md, docs/) |
 | 12 | Resume entry | Pending |
 
 ## Next implementation task
 
-Phase 10: deployment runbook and Render configuration (start command without
-`npm run seed`, persistent disk for `DB_PATH`, required variables, first-admin
-provisioning, backup schedule). Then Phase 11: README rewrite, SECURITY.md,
-operations guide. The Dockerfile and CI workflow are first exercised by GitHub
-Actions after the owner pushes.
+Phase 12: resume entry. Then owner actions: push the branch (first CI and Docker
+build), open a pull request, and update the live Render service following
+`docs/DEPLOYMENT.md` → "Updating the existing live service".
 
 ## Architectural decisions so far
 

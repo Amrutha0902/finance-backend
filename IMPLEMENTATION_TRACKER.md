@@ -73,10 +73,24 @@ Status: `Done`, `In progress`, `Pending`, `Deferred` (with reason).
 | OPS-03 | GitHub Actions: tests + coverage thresholds on Node 22 and 24, dependency audit, container build + smoke test (health, 401, non-root, provision, login, backup, clean shutdown) | High | Done | Partly | Threshold enforcement checked locally (exit 1 at 78% lines) | (this commit) | Only runs after an owner-approved push |
 | OPS-04 | Coverage thresholds (95/90/95) enforced by `npm run test:coverage` | High | Done | Yes | Local run exit 0 at 97.01% / 91.24% / 96.72% | (this commit) | — |
 
+## Phase 10 — Production deployment preparation
+
+| ID | Description | Priority | Status | Verified | Evidence | Commit | Remaining limitations |
+|---|---|---|---|---|---|---|---|
+| DEP-01 | Deployment runbook: configuration reference, Render persistent (A) and free demo (B) setups, Docker, upgrade and rollback, TRUST_PROXY verification | High | Done | Partly | Provisioning/startup steps verified locally in production mode (Phase 9) | (Phase 10 commit) | Render steps not executed (owner's account); Render features described as documented by Render |
+| DEP-02 | render.yaml Blueprint (Starter plan, 1 GB disk, generated JWT_SECRET, /ready health check) | High | Done | No | Generated base64 256-bit secret accepted by secret checks | (Phase 10 commit) | Applies only to services created from the Blueprint |
+| DEP-03 | Procedure to replace the live deployment's `npm run seed` start command | Critical | Done (documented) | No | docs/DEPLOYMENT.md "Updating the existing live service" | (Phase 10 commit) | **Owner action:** live service still runs the old code |
+
+## Phase 11 — Documentation
+
+| ID | Description | Priority | Status | Verified | Evidence | Commit | Remaining limitations |
+|---|---|---|---|---|---|---|---|
+| DOC-01 | README rewrite: no published credentials, current features, quick start, roles, docs links | High | Done | n/a | Figures checked (534 tests, 136 RBAC checks, coverage) | (Phase 11 commit) | Screenshots predate amount_minor; CI badge works after push |
+| DOC-02 | SECURITY.md: reporting, security model, known limitations | High | Done | n/a | Claims checked against code | (Phase 11 commit) | — |
+| DOC-03 | docs/OPERATIONS.md: monitoring, users, secret rotation, backup/restore (incl. Render), migrations, troubleshooting | High | Done | n/a | Commands and request fields checked against scripts and validators | (Phase 11 commit) | — |
+
 ## Later phases
 
 | ID | Description | Status |
 |---|---|---|
-| DEP-* | Deployment runbook, Render configuration | Pending |
-| DOC-* | Documentation set (README rewrite, SECURITY.md, operations guide) | Pending |
 | RES-* | Resume entry | Pending |
