@@ -4,6 +4,27 @@ All results below come from commands actually run on the local Windows 11 machin
 (Node.js v24.11.1, npm 11.6.2) unless a section says otherwise. CI results appear
 here only after a real GitHub Actions run has been observed.
 
+## Checkpoint: Phase 8 complete (7b6f2df)
+
+| Check | Command | Result |
+|---|---|---|
+| Full regression suite | `npm test` | 534 tests, 534 passed, 0 failed, 0 skipped, 0 cancelled |
+| Coverage (src/ and scripts/, V8) | `npm run test:coverage` | Lines 97.01%, branches 91.24%, functions 96.72% |
+| User service coverage | same | Lines 96.83%, branches 94.64% |
+| Security middleware coverage | same | auth, authorize, error middleware: 100% lines and branches |
+| Production dependency audit | `npm audit --omit=dev` | 0 vulnerabilities |
+| Full dependency audit | `npm audit` | 0 vulnerabilities |
+
+### Behaviours demonstrated since Phase 4
+
+| Area | Test file |
+|---|---|
+| Exact money parsing/formatting, REAL → integer migration (fails closed on ambiguous values) | tests/money.test.js, tests/money.migration.test.js |
+| Strict dates, record history, soft delete, idempotency, exact aggregates | tests/financial.integrity.test.js, tests/dashboard.test.js |
+| Online backup while another process writes, tamper/corruption detection, retention, restore, CLIs, WAL isolation, SQLITE_BUSY, multi-process races | tests/database.operations.test.js |
+| Budgets, CSV export (formula injection), audit API, metrics, no-store caching | tests/features.test.js |
+| Expired tokens, inactive accounts, unknown permissions, errors after response start | tests/middleware.edge.test.js |
+
 ## Checkpoint: Phase 4 complete (after 583325b + RBAC matrix)
 
 | Check | Command | Result |

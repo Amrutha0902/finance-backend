@@ -29,19 +29,46 @@ Status: `Done`, `In progress`, `Pending`, `Deferred` (with reason).
 
 | ID | Description | Priority | Status | Verified | Evidence | Commit | Remaining limitations |
 |---|---|---|---|---|---|---|---|
-| FIN-01 | Integer minor-unit amounts with safe migration from REAL | Critical | Pending | | | | |
-| FIN-02 | Strict calendar dates, ranges, query validation | High | Pending | | | | |
-| FIN-03 | Transactional writes, immutable record history, soft-delete integrity | High | Pending | | | | |
-| FIN-04 | Idempotency keys for record creation | Medium | Pending | | | | |
-| FIN-05 | Exact aggregates, prototype-safe category grouping, deterministic pagination | High | Pending | | | | |
+| FIN-01 | Integer minor-unit amounts; migration 003 from REAL fails closed on ambiguous legacy values; single-currency ledger enforced at startup | Critical | Done | Yes | tests/money.test.js, tests/money.migration.test.js | 879e1b4 | Only two-decimal currencies are supported |
+| FIN-02 | Strict calendar dates, ranges, unknown query parameters rejected | High | Done | Yes | tests/financial.integrity.test.js | 879e1b4 | — |
+| FIN-03 | Transactional writes, immutable record history, soft-delete integrity | High | Done | Yes | tests/financial.integrity.test.js | 879e1b4 | — |
+| FIN-04 | Idempotency keys for record creation (migration 004) | Medium | Done | Yes | tests/financial.integrity.test.js, tests/database.operations.test.js | 879e1b4 | Keys expire and are purged by the hourly cleanup job |
+| FIN-05 | Exact integer aggregates, prototype-safe category grouping, deterministic pagination | High | Done | Yes | tests/dashboard.test.js, tests/financial.integrity.test.js | 879e1b4 | — |
+
+## Phase 6 — Database
+
+| ID | Description | Priority | Status | Verified | Evidence | Commit | Remaining limitations |
+|---|---|---|---|---|---|---|---|
+| DB-01 | Decision: keep SQLite (WAL, synchronous=FULL, IMMEDIATE transactions, CHECK constraints) | High | Done | n/a | Decision recorded in commit 30034fe | 30034fe | Single instance only; PostgreSQL is needed if several app instances must run |
+| DB-02 | `db:backup`: consistent online snapshot (VACUUM INTO), integrity + FK + schema checks, SHA-256 manifest, retention | High | Done | Yes | tests/database.operations.test.js | 30034fe, cec142a | Backups are local files; copying them off the host is an operator task |
+| DB-03 | `db:restore`: dry run by default; `--confirm` moves the current DB aside, restores, re-verifies | High | Done | Yes | tests/database.operations.test.js | 30034fe | — |
+| DB-04 | `db:migrate [--status]` explicit migration step | Medium | Done | Yes | tests/database.operations.test.js, tests/migrations.test.js | 30034fe | — |
+| DB-05 | Cross-process concurrency: writer during backup, WAL reader isolation, SQLITE_BUSY, provisioning and idempotency races | High | Done | Yes | tests/database.operations.test.js | 30034fe, cec142a | — |
+
+## Phase 7 — Advanced backend features
+
+| ID | Description | Priority | Status | Verified | Evidence | Commit | Remaining limitations |
+|---|---|---|---|---|---|---|---|
+| FEAT-01 | Monthly category budgets (migration 005) with alert thresholds and exact status maths | Medium | Done | Yes | tests/features.test.js | ba18d38 | Budgets are per calendar month (UTC) only |
+| FEAT-02 | CSV export: streamed, exact amounts, spreadsheet formula-injection protection, audited | High | Done | Yes | tests/features.test.js | ba18d38 | — |
+| FEAT-03 | Audit log query API (admin) | High | Done | Yes | tests/features.test.js | ba18d38 | — |
+| FEAT-04 | Operational metrics by route template (admin) | Medium | Done | Yes | tests/features.test.js | ba18d38 | In-process; resets on restart; not Prometheus format |
+| FEAT-05 | `Cache-Control: no-store` on all API responses | High | Done | Yes | tests/features.test.js | ba18d38 | — |
+| FEAT-06 | Redis caching | Low | Deferred | n/a | — | — | Not needed: local SQLite queries take well under 1 ms; a cache would add staleness risk |
+
+## Phase 8 — Comprehensive automated testing
+
+| ID | Description | Priority | Status | Verified | Evidence | Commit | Remaining limitations |
+|---|---|---|---|---|---|---|---|
+| TEST-01 | Coverage targets: ≥95% lines, ≥90% branches, ≥95% user service | High | Done | Yes | `npm run test:coverage`: 97.01% / 91.24% / 96.83% | 7b6f2df | `src/server.js` 50%, `scripts/provision-admin.js` 74% (process entry points) |
+| TEST-02 | Security middleware edge cases (expired token, inactive account, unknown permission, error after response started) | High | Done | Yes | tests/middleware.edge.test.js | 7b6f2df | — |
+| TEST-03 | Contract, migration and backup tests | High | Done | Yes | tests/openapi.contract.test.js, tests/migrations.test.js, tests/money.migration.test.js, tests/database.operations.test.js | various | — |
 
 ## Later phases
 
 | ID | Description | Status |
 |---|---|---|
-| DB-* | SQLite retention decision, backup/restore, concurrency tests | Pending |
-| FEAT-* | Audit API, CSV export, reports, metrics | Pending |
-| TEST-* | Coverage targets, contract/migration/backup tests | Pending |
-| OPS-* | Dockerfile, Compose, GitHub Actions | Pending |
+| OPS-* | Dockerfile, Compose, GitHub Actions | In progress |
 | DEP-* | Deployment runbook, Render configuration | Pending |
-| DOC-* | Documentation set | Pending |
+| DOC-* | Documentation set (README rewrite, SECURITY.md, operations guide) | Pending |
+| RES-* | Resume entry | Pending |

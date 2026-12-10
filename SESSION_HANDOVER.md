@@ -11,7 +11,7 @@
 | Repository | `D:\FINANCE_FINAL_DEV` (remote `origin` = github.com/Amrutha0902/finance-backend) |
 | Branch | `feature/finance-security-reliability` (never commit to `main`) |
 | Last checkpoint commit | see `git log --oneline -1` |
-| Current phase | Phase 5 — Financial data integrity |
+| Current phase | Phase 9 — Docker and CI/CD |
 | Next task | See "Next implementation task" below |
 
 ## Phase status
@@ -22,25 +22,30 @@
 | 2 | Source code audit | Completed |
 | 3 | Dependency modernization and test baseline | Completed |
 | 4 | Application security hardening | Completed (SEC-01…SEC-10) |
-| 5 | Financial data integrity | In progress |
-| 6 | Database modernization | Pending |
-| 7 | Advanced backend features | Pending |
-| 8 | Comprehensive automated testing | Pending |
-| 9 | Docker and CI/CD | Pending |
+| 5 | Financial data integrity | Completed (FIN-01…FIN-05) |
+| 6 | Database modernization | Completed (SQLite retained; backup/restore/migrate CLIs) |
+| 7 | Advanced backend features | Completed (budgets, CSV export, audit API, metrics) |
+| 8 | Comprehensive automated testing | Completed (534 tests; 97.01% lines, 91.24% branches) |
+| 9 | Docker and CI/CD | In progress |
 | 10 | Production deployment preparation | Pending |
 | 11 | Documentation and portfolio | Pending |
 | 12 | Resume entry | Pending |
 
 ## Next implementation task
 
-Phase 5: migration 003 converting `financial_records.amount` (REAL) to `amount_minor`
-(INTEGER) with a fail-closed check for ambiguous legacy values; strict dates; record
-history; idempotency keys; exact aggregates. Then update `src/db/demoSeed.js` and
-`tests/helpers.js#createTestRecord`, which still insert `amount`.
+Phase 9: `Dockerfile` (non-root, SQLite on a volume, health check), `.dockerignore`,
+`compose.yaml`, and a GitHub Actions workflow (tests, coverage thresholds, audit).
+Docker is not installed locally, so the image cannot be built here. Then Phase 10
+(deployment runbook, new Render start command) and Phase 11 (README rewrite,
+SECURITY.md, operations guide).
 
 ## Architectural decisions so far
 
-- **SQLite retained** (single-instance deployment; see Phase 6 for the full evaluation).
+- **SQLite retained** (single instance; WAL + synchronous=FULL). PostgreSQL only if several app instances are needed.
+- **Money as integer minor units** (`amount_minor`); the ledger is single-currency (`LEDGER_CURRENCY`).
+- **Backups via `VACUUM INTO`**, verified and checksummed; restore never deletes the current database.
+- **No Redis cache**: SQLite queries are sub-millisecond; caching would only add staleness risk.
+- **Metrics in process**, keyed by route template; they reset on restart.
 - **Versioned migrations** in `src/db/migrations` (append-only), applied at startup.
 - **Sessions in SQLite**, not Redis: one process, one database file; JWT `jti` = session ID.
 - **Invitation-only registration**: the ledger is shared, so open sign-up leaked data.
@@ -57,6 +62,9 @@ history; idempotency keys; exact aggregates. Then update `src/db/demoSeed.js` an
 - JWT default lifetime 1h (max 24h); tokens need a live server-side session.
 - Passwords: 12+ characters, ≤72 bytes, not common.
 - Validation errors on unknown fields for user update, change-password, register.
+- Records: `amount` is stored as `amount_minor` (integer cents); amounts with more than two decimals are rejected; unknown query parameters return 422.
+- Dates must be real calendar dates (`YYYY-MM-DD`).
+- All `/api` responses carry `Cache-Control: no-store`.
 
 ## Resume commands (PowerShell)
 
@@ -71,6 +79,9 @@ npm run test:coverage
 npm audit --omit=dev
 npm audit
 ```
+
+If drive C: is short of space, set `TEMP`/`TMP` to `D:FINANCE_FINAL_DEV.tmp` before running
+tests (the test helpers already place their own scratch files there).
 
 ## Blockers / owner actions
 
