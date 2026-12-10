@@ -7,7 +7,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test --test-concurrency=1 --test-timeout=30000 tests/*.test.js",
-    "test:coverage": "node --experimental-test-coverage --test-coverage-include=src/**/*.js --test-coverage-include=scripts/**/*.js --test-concurrency=1 --test-timeout=30000 --test tests/*.test.js",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-include=src/**/*.js --test-coverage-include=scripts/**/*.js --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=95 --test-concurrency=1 --test-timeout=30000 --test tests/*.test.js",
     "admin:provision": "node scripts/provision-admin.js",
     "seed:demo": "node scripts/seed-demo.js",
     "db:preflight": "node scripts/db-preflight.js",

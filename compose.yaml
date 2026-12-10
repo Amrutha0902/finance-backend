@@ -1,0 +1,35 @@
+# Local production-like run of FinLedger.
+#
+#   cp .env.example .env        # then set JWT_SECRET (see the comment in that file)
+#   docker compose up -d --build
+#   docker compose exec api node scripts/provision-admin.js --email admin@example.com --name "Admin"
+#
+# The database and backups persist in the "finledger-data" volume.
+services:
+  api:
+    build: .
+    image: finledger:local
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DB_PATH: /data/finledger.db
+      BACKUP_DIR: /data/backups
+      # Requests reach the container directly here; set a hop count or proxy
+      # address when running behind a reverse proxy or load balancer.
+      TRUST_PROXY: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - finledger-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 15s
+    restart: unless-stopped
+
+volumes:
+  finledger-data:

@@ -64,11 +64,19 @@ Status: `Done`, `In progress`, `Pending`, `Deferred` (with reason).
 | TEST-02 | Security middleware edge cases (expired token, inactive account, unknown permission, error after response started) | High | Done | Yes | tests/middleware.edge.test.js | 7b6f2df | — |
 | TEST-03 | Contract, migration and backup tests | High | Done | Yes | tests/openapi.contract.test.js, tests/migrations.test.js, tests/money.migration.test.js, tests/database.operations.test.js | various | — |
 
+## Phase 9 — Docker and CI/CD
+
+| ID | Description | Priority | Status | Verified | Evidence | Commit | Remaining limitations |
+|---|---|---|---|---|---|---|---|
+| OPS-01 | Dockerfile: multi-stage, production deps only, non-root, read-only-compatible, /data volume, /ready health check, node as PID 1 for graceful SIGTERM | High | Done | Partly | Same steps run locally with Node in production mode (ready, 401, provision via stdin, login, backup) | (this commit) | Image not built locally (no Docker); first verified by the CI docker job |
+| OPS-02 | compose.yaml: read-only root, cap_drop ALL, no-new-privileges, localhost-only port, named volume | Medium | Done | No | — | (this commit) | Needs Docker to run |
+| OPS-03 | GitHub Actions: tests + coverage thresholds on Node 22 and 24, dependency audit, container build + smoke test (health, 401, non-root, provision, login, backup, clean shutdown) | High | Done | Partly | Threshold enforcement checked locally (exit 1 at 78% lines) | (this commit) | Only runs after an owner-approved push |
+| OPS-04 | Coverage thresholds (95/90/95) enforced by `npm run test:coverage` | High | Done | Yes | Local run exit 0 at 97.01% / 91.24% / 96.72% | (this commit) | — |
+
 ## Later phases
 
 | ID | Description | Status |
 |---|---|---|
-| OPS-* | Dockerfile, Compose, GitHub Actions | In progress |
 | DEP-* | Deployment runbook, Render configuration | Pending |
 | DOC-* | Documentation set (README rewrite, SECURITY.md, operations guide) | Pending |
 | RES-* | Resume entry | Pending |

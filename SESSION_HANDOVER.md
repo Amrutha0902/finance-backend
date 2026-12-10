@@ -11,7 +11,7 @@
 | Repository | `D:\FINANCE_FINAL_DEV` (remote `origin` = github.com/Amrutha0902/finance-backend) |
 | Branch | `feature/finance-security-reliability` (never commit to `main`) |
 | Last checkpoint commit | see `git log --oneline -1` |
-| Current phase | Phase 9 — Docker and CI/CD |
+| Current phase | Phase 10 — Production deployment preparation |
 | Next task | See "Next implementation task" below |
 
 ## Phase status
@@ -26,18 +26,18 @@
 | 6 | Database modernization | Completed (SQLite retained; backup/restore/migrate CLIs) |
 | 7 | Advanced backend features | Completed (budgets, CSV export, audit API, metrics) |
 | 8 | Comprehensive automated testing | Completed (534 tests; 97.01% lines, 91.24% branches) |
-| 9 | Docker and CI/CD | In progress |
-| 10 | Production deployment preparation | Pending |
+| 9 | Docker and CI/CD | Completed (image and workflow unverified until pushed) |
+| 10 | Production deployment preparation | In progress |
 | 11 | Documentation and portfolio | Pending |
 | 12 | Resume entry | Pending |
 
 ## Next implementation task
 
-Phase 9: `Dockerfile` (non-root, SQLite on a volume, health check), `.dockerignore`,
-`compose.yaml`, and a GitHub Actions workflow (tests, coverage thresholds, audit).
-Docker is not installed locally, so the image cannot be built here. Then Phase 10
-(deployment runbook, new Render start command) and Phase 11 (README rewrite,
-SECURITY.md, operations guide).
+Phase 10: deployment runbook and Render configuration (start command without
+`npm run seed`, persistent disk for `DB_PATH`, required variables, first-admin
+provisioning, backup schedule). Then Phase 11: README rewrite, SECURITY.md,
+operations guide. The Dockerfile and CI workflow are first exercised by GitHub
+Actions after the owner pushes.
 
 ## Architectural decisions so far
 

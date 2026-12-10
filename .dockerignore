@@ -1,0 +1,19 @@
+# Keep secrets, local databases, dependencies and development files out of the build context.
+.git
+.github
+.env
+.env.*
+!.env.example
+node_modules
+*.db
+*.db-shm
+*.db-wal
+*.db.pre-restore-*
+backups
+coverage
+.tmp
+tests
+screenshots
+*.md
+Dockerfile
+compose.yaml

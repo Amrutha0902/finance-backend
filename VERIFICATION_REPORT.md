@@ -57,8 +57,10 @@ directly comparable.
 
 ### Not verified locally
 
-- Docker builds (Docker is not installed on this machine).
-- GitHub Actions (not yet created; requires an owner-approved push).
+- Docker builds (Docker is not installed on this machine). The container smoke-test steps
+  were run locally with Node in production mode instead: /ready 200, unauthenticated 401,
+  admin provisioned via stdin, login 200, verified backup.
+- GitHub Actions (workflow in .github/workflows/ci.yml; runs only after an owner-approved push).
 - The live Render deployment (not accessed).
 
 ## Checkpoint 016058c — JWT configuration hardening

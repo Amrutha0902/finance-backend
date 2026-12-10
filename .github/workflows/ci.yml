@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests and coverage (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # Coverage thresholds (95% lines, 90% branches, 95% functions) are part of the script.
+      - run: npm run test:coverage
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm audit --omit=dev
+      - run: npm audit
+
+  docker:
+    name: Container build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: test
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t finledger:ci .
+      - name: Start container
+        run: |
+          docker run -d --name finledger \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            -e JWT_SECRET="$(openssl rand -hex 32)" \
+            -p 127.0.0.1:3000:3000 finledger:ci
+      - name: Wait for health check
+        run: |
+          for i in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' finledger)
+            [ "$status" = "healthy" ] && exit 0
+            [ "$(docker inspect -f '{{.State.Running}}' finledger)" = "true" ] || break
+            sleep 2
+          done
+          docker logs finledger; exit 1
+      - name: Smoke test
+        run: |
+          curl -fsS http://127.0.0.1:3000/health
+          curl -fsS http://127.0.0.1:3000/ready
+          # Unauthenticated API access must be refused.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/records)" = "401"
+          # Runs as a non-root user.
+          test "$(docker exec finledger id -u)" != "0"
+      - name: Provision an administrator and log in
+        run: |
+          printf '%s' 'Ci-Only-Passw0rd-Not-Secret' | docker exec -i finledger node scripts/provision-admin.js --email ci-admin@example.test --name "CI Admin" --password-stdin
+          curl -fsS -H 'Content-Type: application/json' \
+            -d '{"email":"ci-admin@example.test","password":"Ci-Only-Passw0rd-Not-Secret"}' \
+            http://127.0.0.1:3000/api/auth/login > /dev/null
+      - name: Backup inside the container
+        run: docker exec finledger node scripts/db-backup.js
+      - name: Graceful shutdown
+        run: |
+          docker stop -t 15 finledger
+          test "$(docker inspect -f '{{.State.ExitCode}}' finledger)" = "0"
+      - if: always()
+        run: docker logs finledger || true
