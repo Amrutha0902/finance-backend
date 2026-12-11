@@ -17,8 +17,12 @@ Cause, reproduced locally with Node v22.24.0 in a clean worktree: on Node 22,
 `--test-timeout` limits each whole test file (30 s), while on Node 24 it limits each test.
 `financial.integrity.test.js` and `users.test.js` take just over 30 s, so Node 22 cancelled
 them. Fix: timeout raised to 300 s. After the fix, Node 22: 534/534 passed, coverage
-97.01% / 91.24% / 96.72% (exit 0); Node 24: 534/534 passed. The container job has not
-run yet; it runs after the fix is pushed.
+97.01% / 91.24% / 96.72% (exit 0); Node 24: 534/534 passed.
+
+**Second run (c5b65b3, run 48762516107): all jobs passed** — dependency audit, tests and
+coverage on Node 22 and Node 24, and the container job (image build, health check, 401 for
+anonymous access, non-root user, admin provisioning, login, in-container backup, clean
+shutdown). This is the first verification of the Docker image.
 
 ## Checkpoint: Phase 8 complete (7b6f2df)
 
@@ -73,10 +77,7 @@ directly comparable.
 
 ### Not verified locally
 
-- Docker builds (Docker is not installed on this machine). The container smoke-test steps
-  were run locally with Node in production mode instead: /ready 200, unauthenticated 401,
-  admin provisioned via stdin, login 200, verified backup.
-- GitHub Actions (workflow in .github/workflows/ci.yml; runs only after an owner-approved push).
+- Docker builds locally (Docker is not installed on this machine); verified in CI instead.
 - The live Render deployment (not accessed).
 
 ## Checkpoint 016058c — JWT configuration hardening
