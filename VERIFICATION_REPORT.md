@@ -4,6 +4,22 @@ All results below come from commands actually run on the local Windows 11 machin
 (Node.js v24.11.1, npm 11.6.2) unless a section says otherwise. CI results appear
 here only after a real GitHub Actions run has been observed.
 
+## CI: first GitHub Actions run (a3abed8, run 48494352978)
+
+| Job | Result |
+|---|---|
+| Dependency audit | Passed |
+| Tests and coverage, Node 24 | Passed |
+| Tests and coverage, Node 22 | **Failed**: two test files cancelled, coverage then below thresholds |
+| Container build and smoke test | Skipped (depends on the test jobs) |
+
+Cause, reproduced locally with Node v22.24.0 in a clean worktree: on Node 22,
+`--test-timeout` limits each whole test file (30 s), while on Node 24 it limits each test.
+`financial.integrity.test.js` and `users.test.js` take just over 30 s, so Node 22 cancelled
+them. Fix: timeout raised to 300 s. After the fix, Node 22: 534/534 passed, coverage
+97.01% / 91.24% / 96.72% (exit 0); Node 24: 534/534 passed. The container job has not
+run yet; it runs after the fix is pushed.
+
 ## Checkpoint: Phase 8 complete (7b6f2df)
 
 | Check | Command | Result |
