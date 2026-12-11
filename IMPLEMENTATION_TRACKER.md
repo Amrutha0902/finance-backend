@@ -93,4 +93,4 @@ Status: `Done`, `In progress`, `Pending`, `Deferred` (with reason).
 
 | ID | Description | Status |
 |---|---|---|
-| RES-* | Resume entry | Pending |
+| RES-01 | Resume entry | Done (provided in session) |

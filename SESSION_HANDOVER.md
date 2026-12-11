@@ -11,7 +11,7 @@
 | Repository | `D:\FINANCE_FINAL_DEV` (remote `origin` = github.com/Amrutha0902/finance-backend) |
 | Branch | `feature/finance-security-reliability` (never commit to `main`) |
 | Last checkpoint commit | see `git log --oneline -1` |
-| Current phase | Phase 12 — Resume entry |
+| Current phase | All phases complete; owner actions outstanding |
 | Next task | See "Next implementation task" below |
 
 ## Phase status
@@ -29,13 +29,17 @@
 | 9 | Docker and CI/CD | Completed (image and workflow unverified until pushed) |
 | 10 | Production deployment preparation | Completed (runbook, render.yaml; not executed on Render) |
 | 11 | Documentation and portfolio | Completed (README, SECURITY.md, docs/) |
-| 12 | Resume entry | Pending |
+| 12 | Resume entry | Completed (provided in session) |
 
-## Next implementation task
+## Next steps (owner actions)
 
-Phase 12: resume entry. Then owner actions: push the branch (first CI and Docker
-build), open a pull request, and update the live Render service following
-`docs/DEPLOYMENT.md` → "Updating the existing live service".
+1. Push the branch from an account with write access to Amrutha0902/finance-backend
+   (this machine's Git identity, Amrutha200509, gets 403).
+2. Confirm the CI run is green, including the first container build.
+3. Open a pull request into `main`.
+4. Update the live Render service (setup B) following docs/DEPLOYMENT.md →
+   "Updating the existing live service", then merge the pull request.
+5. Confirm `admin@finance.com` / `admin123` no longer logs in.
 
 ## Architectural decisions so far
 
