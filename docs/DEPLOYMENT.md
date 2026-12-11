@@ -105,16 +105,43 @@ password is public.
 
 ## Updating the existing live service
 
-The existing service is on the free tier, so it has no data that survives a deploy.
+**Decision (2026-12-11): the live service uses setup B (free demo).** It is on the free
+tier, so it has no data that survives a deploy, and nothing needs migrating.
 
-1. **Settings → Build & Deploy**
+Render deploys the live service from `main`. The new start command only works with the new
+code, and the old start command (`npm run seed`) only works with the old code, so make the
+changes in this order:
+
+1. **Environment** (Render dashboard → the service → Environment). Add or change:
+   - `NODE_ENV` = `production`
+   - `DB_PATH` = `./finledger.db`
+   - `TRUST_PROXY` = `1`
+   - `JWT_SECRET`: replace it using **Generate** (the old value may be too weak and would
+     be rejected; this logs everyone out, which is harmless here)
+   - `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (a new strong password, 12+ characters,
+     kept private; never reuse `admin123`)
+   - Delete any variable the old version used that is no longer listed in section 2.
+2. **Settings → Build & Deploy:**
    - Build command: `npm ci --omit=dev`
-   - Start command: `npm run admin:provision && npm start` (setup B), or move to setup A.
-2. **Environment:** set the variables for setup B. Replace `JWT_SECRET` with a newly
-   generated value (the old one may be weak and will be rejected); this logs everyone out.
-3. Merge this branch to `main` (auto-deploy is on) or deploy the branch manually.
-4. Run checks A4 and A5, and confirm `admin@finance.com / admin123` **fails** to log in.
-5. Update the README's live-demo section if the URL or demo accounts change.
+   - Start command: `npm run admin:provision && npm start`
+   - Health check path: `/ready`
+
+   Saving may start a deploy of the *old* code with the new settings. That deploy fails,
+   and Render keeps the previous version running (free services have no disk, so failed
+   deploys do not cause downtime). This is expected.
+3. **Merge** the pull request for `feature/finance-security-reliability` into `main`.
+   Auto-deploy builds and starts the new version.
+4. **Check** (replace the URL if yours differs):
+   ```sh
+   curl -fsS https://finance-backend-a5mq.onrender.com/ready
+   curl -s -o /dev/null -w '%{http_code}
+' https://finance-backend-a5mq.onrender.com/api/records   # 401
+   ```
+   - Log in at `/api-docs` with `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+   - Confirm `admin@finance.com` / `admin123` **fails** with 401.
+   - Do check A5 (`TRUST_PROXY`) using the service logs.
+5. If visitors should be able to try the API, invite a viewer account after each restart
+   (data resets) or accept that only the API reference is public.
 
 ## 5. Deploying a new version
 

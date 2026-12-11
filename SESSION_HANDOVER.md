@@ -42,6 +42,7 @@ build), open a pull request, and update the live Render service following
 - **SQLite retained** (single instance; WAL + synchronous=FULL). PostgreSQL only if several app instances are needed.
 - **Money as integer minor units** (`amount_minor`); the ledger is single-currency (`LEDGER_CURRENCY`).
 - **Backups via `VACUUM INTO`**, verified and checksummed; restore never deletes the current database.
+- **Live hosting: Render free tier, setup B** (owner decision 2026-12-11): data resets on restart; administrator re-created at startup from secret env vars. `render.yaml` (setup A) is kept for a future paid deployment.
 - **No Redis cache**: SQLite queries are sub-millisecond; caching would only add staleness risk.
 - **Metrics in process**, keyed by route template; they reset on restart.
 - **Versioned migrations** in `src/db/migrations` (append-only), applied at startup.
